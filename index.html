@@ -748,7 +748,11 @@ Si un día está en blanco en la tabla, pon "feriado": true y textos vacíos.`;
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: base64 } }] }]
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: base64 } }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            maxOutputTokens: 2048
+          }
         })
       });
       const data = await res.json();
