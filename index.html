@@ -359,7 +359,7 @@
       <div class="import-box" style="margin-bottom:12px;">
         <label style="margin-bottom:4px; color:var(--primary);">Cargar archivo Excel de personal (.xlsx, .xls, .csv)</label>
         <p style="font-size:.82rem; color:var(--muted); margin-bottom:8px;">
-          Sube tu planilla de personal; detecta los nombres automáticamente y elimina duplicados.
+          Sube tu planilla de personal; lee automáticamente la pestaña <b>FINISS TERRAE</b> y elimina duplicados.
         </p>
         <input type="file" id="nominaExcelInput" accept=".xlsx,.xls,.csv" onchange="importNominaFromExcel(event)" style="font-size:.9rem;" />
       </div>
@@ -760,16 +760,25 @@
     }
   }
 
-  // ==================== IMPORTAR NÓMINA DESDE EXCEL ====================
+  // ==================== IMPORTAR NÓMINA DESDE EXCEL (SOLO PESTAÑA FINISS TERRAE) ====================
   async function importNominaFromExcel(event) {
     const file = event.target.files[0];
     if (!file) return;
     try {
       const data = await file.arrayBuffer();
       const wb = XLSX.read(data, { type: "array" });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
+
+      const targetSheetName = wb.SheetNames.find(
+        name => name.trim().toLowerCase() === "finiss terrae"
+      );
+      if (!targetSheetName) {
+        alert(`No se encontró la pestaña "FINISS TERRAE". Pestañas disponibles: ${wb.SheetNames.join(", ")}`);
+        return;
+      }
+
+      const sheet = wb.Sheets[targetSheetName];
       const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
-      if (!rows.length) { alert("El archivo Excel está vacío."); return; }
+      if (!rows.length) { alert("La pestaña FINISS TERRAE está vacía."); return; }
 
       let headerRowIdx = -1;
       let nameCol = -1;
@@ -815,13 +824,13 @@
       }
 
       if (!cleanNames.length) {
-        alert("No se encontraron nombres válidos en el archivo.");
+        alert("No se encontraron nombres válidos en la pestaña FINISS TERRAE.");
         return;
       }
 
       document.getElementById("bulkNomina").value = cleanNames.join("\n");
       const dupMsg = duplicates ? ` (se eliminaron ${duplicates} duplicados)` : "";
-      alert(`¡Listo! Se cargaron ${cleanNames.length} trabajadores desde el Excel${dupMsg}. Revisa la lista y presiona "Guardar Nómina Activa".`);
+      alert(`¡Listo! Se cargaron ${cleanNames.length} trabajadores desde "${targetSheetName}"${dupMsg}. Revisa la lista y presiona "Guardar Nómina Activa".`);
     } catch (err) {
       alert("No se pudo leer el archivo Excel: " + err.message);
     } finally {
