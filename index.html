@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Almuerzos TCI</title>
+  <meta name="description" content="Selección semanal de minuta de almuerzo - TCI" />
+  <meta property="og:title" content="Almuerzos TCI - Minuta Semanal" />
+  <meta property="og:description" content="Selecciona tus almuerzos de la semana en 30 segundos." />
+  <meta name="apple-mobile-web-app-title" content="Almuerzos TCI" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --accent: #ea580c;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 40px; }
+    header {
+      background: var(--primary); color: #fff; padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 6px rgba(0,0,0,.15);
+    }
+    header h1 { font-size: 1.15rem; font-weight: 700; }
+    header .sub { font-size: .82rem; opacity: .9; margin-top: 2px; }
+    .btn-ghost {
+      background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.35);
+      padding: 8px 12px; border-radius: 8px; font-size: .85rem; cursor: pointer; font-weight: 600;
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,.25); }
+    .container { max-width: 760px; margin: 18px auto; padding: 0 14px; }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 18px;
+      box-shadow: 0 2px 8px rgba(15,23,42,.06); margin-bottom: 16px; border: 1px solid #e2e8f0;
+    }
+    h2 { font-size: 1.1rem; margin-bottom: 10px; color: var(--primary); }
+    h3 { font-size: 1rem; margin-bottom: 8px; }
+    label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 6px; }
+    input[type="text"], input[type="password"], input[type="date"], select, textarea {
+      width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 10px;
+      font-size: 1rem; background: #fff; color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-light); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 12px 16px; border-radius: 10px; border: none; font-size: .98rem;
+      font-weight: 700; cursor: pointer; transition: .15s;
+    }
+    .btn-primary { background: var(--primary-light); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary); }
+    .btn-success { background: var(--success); color: #fff; width: 100%; font-size: 1.05rem; padding: 15px; }
+    .btn-success:hover { background: #15803d; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+    .btn-sm { padding: 7px 11px; font-size: .84rem; width: auto; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .alert { padding: 12px 14px; border-radius: 10px; font-size: .92rem; margin-bottom: 14px; font-weight: 500; }
+    .alert-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .alert-err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .day-card { border-left: 5px solid var(--primary); }
+    .day-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .day-title { font-size: 1.08rem; font-weight: 800; color: var(--primary); }
+    .extras { font-size: .82rem; color: var(--muted); background: #f8fafc; padding: 7px 10px; border-radius: 8px; margin-bottom: 10px; }
+    .options-grid { display: grid; gap: 9px; }
+    .opt-btn {
+      text-align: left; padding: 13px 14px; border-radius: 11px; border: 2px solid #e2e8f0;
+      background: #fff; cursor: pointer; transition: .12s; width: 100%;
+    }
+    .opt-btn:hover { border-color: #93c5fd; background: #f8fafc; }
+    .opt-btn.selected { border-color: var(--primary-light); background: #eff6ff; box-shadow: 0 0 0 2px rgba(37,99,235,.15); }
+    .opt-tag { display: inline-block; font-size: .75rem; font-weight: 800; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; margin-bottom: 4px; }
+    .tag-normal { background: #dbeafe; color: #1e40af; }
+    .tag-hipo { background: #dcfce7; color: #166534; }
+    .tag-pesce { background: #ffedd5; color: #9a3412; }
+    .tag-no { background: #e2e8f0; color: #475569; }
+    .opt-dish { display: block; font-size: .98rem; font-weight: 600; color: var(--text); }
+    .confirm-box { text-align: center; padding: 28px 18px; }
+    .check-circle {
+      width: 68px; height: 68px; border-radius: 50%; background: #dcfce7; color: var(--success);
+      font-size: 2.2rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;
+    }
+    .mini-summary {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+      padding: 12px; margin: 16px auto; max-width: 380px; text-align: left; font-size: .92rem;
+    }
+    .mini-summary div { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #e2e8f0; }
+    .mini-summary div:last-child { border-bottom: none; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab-btn {
+      padding: 9px 13px; border-radius: 9px; border: 1px solid var(--border);
+      background: #fff; font-weight: 700; font-size: .86rem; cursor: pointer; color: var(--muted);
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: 8px; }
+    th, td { padding: 8px 7px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; color: var(--primary); }
+    .num { text-align: center; font-weight: 700; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .hidden { display: none !important; }
+    .search-list {
+      border: 1.5px solid var(--border); border-radius: 10px; max-height: 210px;
+      overflow-y: auto; margin-top: 6px; background: #fff;
+    }
+    .search-item { padding: 11px 13px; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-weight: 600; }
+    .search-item:hover { background: #eff6ff; }
+    .search-item.done { color: var(--muted); background: #f8fafc; }
+    .pill { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: .76rem; font-weight: 700; }
+    .pill-green { background: #dcfce7; color: #166534; }
+    .pill-red { background: #fee2e2; color: #991b1b; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,.55);
+      display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal { background: #fff; border-radius: 14px; padding: 22px; width: 100%; max-width: 340px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Almuerzos TCI</h1>
+    <div class="sub" id="headerWeek">Cargando semana...</div>
+  </div>
+  <button class="btn-ghost" id="btnToggleAdmin" onclick="openPinModal()">Acceso RRHH</button>
+</header>
+
+<div class="container">
+  <div id="setupAlert" class="alert alert-err hidden">
+    Falta configurar <b>SUPABASE_URL</b> y <b>SUPABASE_ANON_KEY</b> al inicio del archivo <code>index.html</code>.
+  </div>
+
+  <!-- VISTA TRABAJADOR -->
+  <div id="workerView">
+    <div id="loadingBox" class="card" style="text-align:center; padding:30px;">Cargando minuta de la semana...</div>
+
+    <!-- Pantalla cerrada por RRHH -->
+    <div id="closedCard" class="card confirm-box hidden">
+      <div class="check-circle" style="background:#fee2e2; color:#dc2626;">!</div>
+      <h2>Pedidos cerrados</h2>
+      <p style="color:var(--muted); margin-top:8px;">La recepción de almuerzos para esta semana ya cerró.<br>Para cambios o solicitudes, contacta a Héctor (RRHH).</p>
+    </div>
+
+    <!-- Pantalla final bloqueada tras pedir -->
+    <div id="lockedCard" class="card confirm-box hidden">
+      <div class="check-circle">✓</div>
+      <h2 style="font-size:1.3rem;">¡Gracias por tu elección!</h2>
+      <p id="lockedName" style="font-weight:700; margin-top:6px;"></p>
+      <div class="mini-summary" id="lockedSummary"></div>
+      <p style="font-size:.86rem; color:var(--muted);">Tu pedido ya fue enviado a RRHH. Puedes cerrar esta ventana.<br>Si necesitas modificar algo, avisa a Héctor.</p>
+    </div>
+
+    <!-- Formulario de selección -->
+    <div id="formWrap" class="hidden">
+      <div class="card">
+        <h2>1. Selecciona tu nombre</h2>
+        <div id="nominaSection">
+          <input type="text" id="workerSearch" placeholder="Escribe tu nombre o apellido..." oninput="renderWorkerDropdown()" />
+          <div id="workerDropdown" class="search-list hidden"></div>
+          <div id="selectedWorkerBox" class="alert alert-ok hidden" style="margin-top:10px; display:flex; justify-content:space-between; align-items:center;">
+            <span id="selectedWorkerText"></span>
+            <button class="btn btn-outline btn-sm" onclick="clearWorker()">Cambiar</button>
+          </div>
+          <div style="margin-top:10px; text-align:right;">
+            <button class="btn btn-outline btn-sm" onclick="toggleVisitMode(true)">Soy visita / No estoy en la lista</button>
+          </div>
+        </div>
+
+        <div id="visitSection" class="hidden">
+          <label>Nombre completo (Visita / Ingreso nuevo)</label>
+          <input type="text" id="visitName" placeholder="Ej: Pedro Soto (Visita)" oninput="checkSelectedWorkerStatus()" />
+          <div style="margin-top:8px; text-align:right;">
+            <button class="btn btn-outline btn-sm" onclick="toggleVisitMode(false)">Volver a la lista</button>
+          </div>
+        </div>
+
+        <div id="alreadyOrderedAlert" class="alert alert-warn hidden" style="margin-top:12px;">
+          Este nombre ya registró su pedido esta semana. Si necesitas un cambio, contacta a Héctor (RRHH).
+        </div>
+      </div>
+
+      <div id="daysContainer"></div>
+
+      <div id="submitArea" class="card hidden">
+        <div id="formError" class="alert alert-err hidden"></div>
+        <button class="btn btn-success" id="btnSubmitOrder" onclick="submitOrder()">Confirmar y Enviar Pedido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL RRHH (HÉCTOR) -->
+  <div id="adminView" class="hidden">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 style="margin:0;">Panel RRHH — Héctor</h2>
+        <div style="margin-top:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <select id="adminWeekSelect" style="width:auto; padding:7px 10px; font-size:.88rem;" onchange="adminChangeWeek()"></select>
+          <span id="adminWeekStatus"></span>
+        </div>
+      </div>
+      <div class="row-actions" style="margin:0;">
+        <button class="btn btn-outline btn-sm" onclick="toggleWeekClosed()" id="btnToggleClosed">Cerrar pedidos</button>
+        <button class="btn btn-outline btn-sm" onclick="exitAdmin()">Volver a vista trabajador</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showAdminTab('resumen', this)">Resumen y Excel</button>
+      <button class="tab-btn" onclick="showAdminTab('especiales', this)">Especiales Hipo/Pesce</button>
+      <button class="tab-btn" onclick="showAdminTab('minuta', this)">Semanas y Minuta</button>
+      <button class="tab-btn" onclick="showAdminTab('nomina', this)">Nómina y Pedidos</button>
+    </div>
+
+    <!-- TAB 1: RESUMEN Y EXCEL -->
+    <div id="tab-resumen" class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3 style="margin:0;">Totales para Servi Food</h3>
+        <button class="btn btn-success btn-sm" onclick="exportExcel()">Descargar Excel para Servi Food (.xlsx)</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Día</th>
+              <th class="num">Normal</th>
+              <th class="num">Hipo</th>
+              <th class="num">Pesce</th>
+              <th class="num">TOTAL PEDIR</th>
+              <th class="num">No almuerza</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTbody"></tbody>
+        </table>
+      </div>
+
+      <hr style="margin:18px 0; border:none; border-top:1px solid #e2e8f0;" />
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0;" id="missingTitle">Faltantes por pedir</h3>
+        <button class="btn btn-outline btn-sm" onclick="copyMissing()">Copiar lista para WhatsApp</button>
+      </div>
+      <p id="missingList" style="margin-top:8px; font-size:.9rem; color:var(--muted);"></p>
+
+      <div style="margin-top:18px; padding-top:12px; border-top:1px solid #e2e8f0;">
+        <button class="btn btn-outline btn-sm" onclick="unlockThisDevice()">Desbloquear este dispositivo (solo pruebas)</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: ESPECIALES -->
+    <div id="tab-especiales" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <h3 style="margin:0;">Menús Especiales (Hipocalórico y Pescetariano)</h3>
+        <select id="specialDayFilter" style="width:auto; padding:7px 10px; font-size:.88rem;" onchange="renderSpecialsTable()">
+          <option value="all">Todos los días</option>
+          <option value="lunes">Lunes</option>
+          <option value="martes">Martes</option>
+          <option value="miercoles">Miércoles</option>
+          <option value="jueves">Jueves</option>
+          <option value="viernes">Viernes</option>
+        </select>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Día</th><th>Menú</th><th>Trabajador</th><th>Plato</th></tr></thead>
+          <tbody id="specialsTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: SEMANAS Y MINUTA -->
+    <div id="tab-minuta" class="card hidden">
+      <h3>Crear nueva semana o editar actual</h3>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px; background:#f8fafc; padding:12px; border-radius:10px;">
+        <div style="flex:1; min-width:190px;">
+          <label>Fecha del Lunes (para nueva semana)</label>
+          <input type="date" id="newMondayDate" />
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="prepareNewWeek()">Preparar semana nueva</button>
+      </div>
+      <div id="menuEditorFields"></div>
+      <div class="row-actions" style="margin-top:16px;">
+        <button class="btn btn-success" onclick="saveAndActivateWeek()">Guardar y Activar esta semana</button>
+      </div>
+    </div>
+
+    <!-- TAB 4: NÓMINA Y PEDIDOS -->
+    <div id="tab-nomina" class="card hidden">
+      <h3>Actualizar nómina activa (pegar desde Excel)</h3>
+      <p style="font-size:.85rem; color:var(--muted); margin-bottom:8px;">
+        Copia la columna de nombres de las personas activas esta semana en tu Excel y pégala aquí (un nombre por línea). Quienes estén en descanso quedan inactivos automáticamente.
+      </p>
+      <textarea id="bulkNomina" rows="6" placeholder="Juan Pérez&#10;María González&#10;Carlos Muñoz"></textarea>
+      <div class="row-actions">
+        <button class="btn btn-primary btn-sm" onclick="saveBulkNomina()">Guardar Nómina Activa</button>
+      </div>
+
+      <hr style="margin:20px 0; border:none; border-top:1px solid #e2e8f0;" />
+      <h3 id="ordersCountTitle">Pedidos registrados</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Trabajador</th><th>Resumen</th><th>Acción</th></tr></thead>
+          <tbody id="ordersTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PIN RRHH -->
+<div id="pinModal" class="modal-bg hidden">
+  <div class="modal">
+    <h2 style="margin-bottom:8px;">Acceso RRHH</h2>
+    <p style="font-size:.88rem; color:var(--muted); margin-bottom:12px;">Ingresa el PIN de administrador:</p>
+    <input type="password" id="pinInput" inputmode="numeric" placeholder="PIN" onkeydown="if(event.key==='Enter') checkPin()" />
+    <div id="pinError" class="alert alert-err hidden" style="margin-top:10px; margin-bottom:0;">PIN incorrecto</div>
+    <div class="row-actions" style="margin-top:14px;">
+      <button class="btn btn-primary btn-sm" style="flex:1;" onclick="checkPin()">Entrar</button>
+      <button class="btn btn-outline btn-sm" onclick="closePinModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // =========================================================================
+  // CONFIGURACIÓN DE SUPABASE
+  // =========================================================================
+  const SUPABASE_URL = "https://xefwxstwpbfjuqxrwjfb.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_LaOSlIq-PFnkgeovRvxyRw_i4lc9cQL";
+  const PIN_RRHH = "1234";
+  // =========================================================================
+
+  const DAYS = [
+    { key: "lunes", label: "Lunes", short: "Lun", offset: 0 },
+    { key: "martes", label: "Martes", short: "Mar", offset: 1 },
+    { key: "miercoles", label: "Miércoles", short: "Mié", offset: 2 },
+    { key: "jueves", label: "Jueves", short: "Jue", offset: 3 },
+    { key: "viernes", label: "Viernes", short: "Vie", offset: 4 }
+  ];
+  const MONTHS = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const MONTHS_SHORT = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+
+  let sb = null;
+  let allWeeks = [];
+  let activeWeek = null;
+  let adminWeek = null;
+  let nomina = [];
+  let activeOrders = [];
+  let adminOrders = [];
+
+  let selectedWorker = "";
+  let isVisitMode = false;
+  let workerChoices = {};
+  let editingWeekId = null;
+  let editingWeekTitle = "";
+
+  function parseLocalDate(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+  function addDays(iso, offset) {
+    const dt = parseLocalDate(iso);
+    dt.setDate(dt.getDate() + offset);
+    return dt;
+  }
+  function buildWeekTitle(mondayIso) {
+    const mon = parseLocalDate(mondayIso);
+    const fri = addDays(mondayIso, 4);
+    if (mon.getMonth() === fri.getMonth()) {
+      return `Semana del ${mon.getDate()} al ${fri.getDate()} de ${MONTHS[fri.getMonth()]} ${fri.getFullYear()}`;
+    }
+    return `Semana del ${mon.getDate()} de ${MONTHS[mon.getMonth()]} al ${fri.getDate()} de ${MONTHS[fri.getMonth()]} ${fri.getFullYear()}`;
+  }
+  function dayLabelWithNum(weekId, dayObj) {
+    const dt = addDays(weekId, dayObj.offset);
+    return `${dayObj.label} ${dt.getDate()}`;
+  }
+  function shortDayWithNum(weekId, dayObj) {
+    const dt = addDays(weekId, dayObj.offset);
+    return `${dayObj.short} ${dt.getDate()}`;
+  }
+
+  window.addEventListener("DOMContentLoaded", async () => {
+    if (SUPABASE_URL.includes("PEGA_AQUI") || SUPABASE_ANON_KEY.includes("PEGA_AQUI")) {
+      document.getElementById("setupAlert").classList.remove("hidden");
+      document.getElementById("loadingBox").classList.add("hidden");
+      return;
+    }
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    await loadInitialData();
+  });
+
+  async function loadInitialData() {
+    const [wRes, nRes] = await Promise.all([
+      sb.from("semanas").select("*").order("id", { ascending: false }),
+      sb.from("nomina").select("*").eq("activo", true).order("nombre", { ascending: true })
+    ]);
+    if (wRes.error) { alert("Error conectando a Supabase: " + wRes.error.message); return; }
+    allWeeks = wRes.data || [];
+    nomina = (nRes.data || []).map(x => x.nombre);
+    activeWeek = allWeeks.find(w => w.activa) || allWeeks[0] || null;
+
+    document.getElementById("loadingBox").classList.add("hidden");
+    if (!activeWeek) {
+      document.getElementById("headerWeek").textContent = "Sin semana activa";
+      return;
+    }
+    document.getElementById("headerWeek").textContent = activeWeek.titulo;
+
+    const oRes = await sb.from("pedidos").select("*").eq("semana_id", activeWeek.id);
+    activeOrders = oRes.data || [];
+
+    renderWorkerView();
+  }
+
+  function getLockKey(weekId) { return `almuerzos_tci_lock_${weekId}`; }
+
+  function renderWorkerView() {
+    document.getElementById("closedCard").classList.add("hidden");
+    document.getElementById("lockedCard").classList.add("hidden");
+    document.getElementById("formWrap").classList.add("hidden");
+
+    const savedLock = localStorage.getItem(getLockKey(activeWeek.id));
+    if (savedLock) {
+      const data = JSON.parse(savedLock);
+      showLockedCard(data.trabajador, data.elecciones);
+      return;
+    }
+    if (activeWeek.cerrada) {
+      document.getElementById("closedCard").classList.remove("hidden");
+      return;
+    }
+
+    document.getElementById("formWrap").classList.remove("hidden");
+    renderWorkerDropdown();
+    renderDaysForm();
+  }
+
+  function showLockedCard(nombre, elecciones) {
+    document.getElementById("lockedName").textContent = nombre;
+    const html = DAYS.filter(d => !activeWeek.minuta[d.key]?.feriado).map(d => {
+      const val = elecciones[d.key] || "No almuerzo";
+      return `<div><span>${shortDayWithNum(activeWeek.id, d)}</span><b>${val}</b></div>`;
+    }).join("");
+    document.getElementById("lockedSummary").innerHTML = html;
+    document.getElementById("lockedCard").classList.remove("hidden");
+  }
+
+  function renderWorkerDropdown() {
+    const q = document.getElementById("workerSearch").value.trim().toLowerCase();
+    const box = document.getElementById("workerDropdown");
+    if (!nomina.length) {
+      box.classList.add("hidden");
+      return;
+    }
+    const orderedSet = new Set(activeOrders.map(o => o.trabajador.toLowerCase()));
+    const filtered = nomina.filter(n => n.toLowerCase().includes(q));
+    if (!q && !selectedWorker) {
+      box.classList.remove("hidden");
+    } else if (selectedWorker) {
+      box.classList.add("hidden");
+      return;
+    } else {
+      box.classList.remove("hidden");
+    }
+    if (!filtered.length) {
+      box.innerHTML = `<div class="search-item" style="color:var(--muted);">No encontrado. Usa el botón "Soy visita".</div>`;
+      return;
+    }
+    box.innerHTML = filtered.map(n => {
+      const done = orderedSet.has(n.toLowerCase());
+      return `<div class="search-item ${done ? "done" : ""}" onclick="selectWorker('${n.replace(/'/g, "\\'")}')">
+        ${n} ${done ? '<span class="pill pill-green" style="float:right;">Ya pidió</span>' : ""}
+      </div>`;
+    }).join("");
+  }
+
+  function selectWorker(name) {
+    selectedWorker = name;
+    document.getElementById("workerSearch").classList.add("hidden");
+    document.getElementById("workerDropdown").classList.add("hidden");
+    document.getElementById("selectedWorkerText").textContent = name;
+    document.getElementById("selectedWorkerBox").classList.remove("hidden");
+    checkSelectedWorkerStatus();
+  }
+
+  function clearWorker() {
+    selectedWorker = "";
+    document.getElementById("workerSearch").value = "";
+    document.getElementById("workerSearch").classList.remove("hidden");
+    document.getElementById("selectedWorkerBox").classList.add("hidden");
+    checkSelectedWorkerStatus();
+    renderWorkerDropdown();
+  }
+
+  function toggleVisitMode(flag) {
+    isVisitMode = flag;
+    selectedWorker = "";
+    document.getElementById("nominaSection").classList.toggle("hidden", flag);
+    document.getElementById("visitSection").classList.toggle("hidden", !flag);
+    document.getElementById("visitName").value = "";
+    checkSelectedWorkerStatus();
+  }
+
+  function getCurrentWorkerName() {
+    return isVisitMode ? document.getElementById("visitName").value.trim() : selectedWorker;
+  }
+
+  function checkSelectedWorkerStatus() {
+    const name = getCurrentWorkerName();
+    const already = name && activeOrders.some(o => o.trabajador.toLowerCase() === name.toLowerCase());
+    document.getElementById("alreadyOrderedAlert").classList.toggle("hidden", !already);
+    document.getElementById("daysContainer").classList.toggle("hidden", !name || already);
+    document.getElementById("submitArea").classList.toggle("hidden", !name || already);
+  }
+
+  function renderDaysForm() {
+    const cont = document.getElementById("daysContainer");
+    const m = activeWeek.minuta;
+    cont.innerHTML = DAYS.map(d => {
+      const dm = m[d.key];
+      if (!dm || dm.feriado) return "";
+      const chosen = workerChoices[d.key] || "";
+      const opts = [
+        { val: "Normal", tag: "tag-normal", label: "Normal", dish: dm.normal || "-" },
+        { val: "Hipocalórico", tag: "tag-hipo", label: "Hipocalórico", dish: dm.hipo || "-" },
+        { val: "Pescetariano", tag: "tag-pesce", label: "Pescetariano", dish: dm.pesce || "-" },
+        { val: "No almuerzo", tag: "tag-no", label: "No almuerzo", dish: "No pedir colación este día" }
+      ];
+      return `
+        <div class="card day-card">
+          <div class="day-header"><span class="day-title">${dayLabelWithNum(activeWeek.id, d)}</span></div>
+          <div class="extras">🥗 <b>Ensalada:</b> ${dm.ensalada || "-"} &nbsp;|&nbsp; 🍮 <b>Postre:</b> ${dm.postre || "-"}</div>
+          <div class="options-grid">
+            ${opts.map(o => `
+              <button type="button" class="opt-btn ${chosen === o.val ? "selected" : ""}" onclick="pickOption('${d.key}','${o.val}')">
+                <span class="opt-tag ${o.tag}">${o.label}</span>
+                <span class="opt-dish">${o.dish}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+    checkSelectedWorkerStatus();
+  }
+
+  function pickOption(dayKey, val) {
+    workerChoices[dayKey] = val;
+    renderDaysForm();
+  }
+
+  async function submitOrder() {
+    const errBox = document.getElementById("formError");
+    errBox.classList.add("hidden");
+    const nombre = getCurrentWorkerName();
+    if (!nombre) { errBox.textContent = "Selecciona o escribe tu nombre."; errBox.classList.remove("hidden"); return; }
+
+    const activeDays = DAYS.filter(d => !activeWeek.minuta[d.key]?.feriado);
+    const missing = activeDays.filter(d => !workerChoices[d.key]);
+    if (missing.length) {
+      errBox.textContent = "Te falta elegir plato para: " + missing.map(d => d.label).join(", ");
+      errBox.classList.remove("hidden");
+      return;
+    }
+
+    const btn = document.getElementById("btnSubmitOrder");
+    btn.disabled = true;
+    btn.textContent = "Enviando...";
+
+    const payload = {
+      semana_id: activeWeek.id,
+      trabajador: nombre,
+      es_visita: isVisitMode,
+      elecciones: workerChoices
+    };
+    const { error } = await sb.from("pedidos").insert(payload);
+    btn.disabled = false;
+    btn.textContent = "Confirmar y Enviar Pedido";
+
+    if (error) {
+      if (error.code === "23505") {
+        errBox.textContent = "Este nombre ya registró su pedido esta semana. Contacta a Héctor (RRHH).";
+      } else {
+        errBox.textContent = "Error al guardar: " + error.message;
+      }
+      errBox.classList.remove("hidden");
+      return;
+    }
+
+    localStorage.setItem(getLockKey(activeWeek.id), JSON.stringify(payload));
+    activeOrders.push(payload);
+    renderWorkerView();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openPinModal() {
+    if (!document.getElementById("adminView").classList.contains("hidden")) { exitAdmin(); return; }
+    document.getElementById("pinInput").value = "";
+    document.getElementById("pinError").classList.add("hidden");
+    document.getElementById("pinModal").classList.remove("hidden");
+    setTimeout(() => document.getElementById("pinInput").focus(), 50);
+  }
+  function closePinModal() { document.getElementById("pinModal").classList.add("hidden"); }
+  async function checkPin() {
+    if (document.getElementById("pinInput").value !== PIN_RRHH) {
+      document.getElementById("pinError").classList.remove("hidden");
+      return;
+    }
+    closePinModal();
+    document.getElementById("workerView").classList.add("hidden");
+    document.getElementById("adminView").classList.remove("hidden");
+    document.getElementById("btnToggleAdmin").textContent = "Salir RRHH";
+    await loadAdminPanel();
+  }
+  async function exitAdmin() {
+    document.getElementById("adminView").classList.add("hidden");
+    document.getElementById("workerView").classList.remove("hidden");
+    document.getElementById("btnToggleAdmin").textContent = "Acceso RRHH";
+    await loadInitialData();
+  }
+  function showAdminTab(tabName, btn) {
+    ["resumen","especiales","minuta","nomina"].forEach(t => document.getElementById("tab-" + t).classList.add("hidden"));
+    document.getElementById("tab-" + tabName).classList.remove("hidden");
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    if (btn) btn.classList.add("active");
+  }
+
+  async function loadAdminPanel() {
+    const [wRes, nRes] = await Promise.all([
+      sb.from("semanas").select("*").order("id", { ascending: false }),
+      sb.from("nomina").select("*").eq("activo", true).order("nombre", { ascending: true })
+    ]);
+    allWeeks = wRes.data || [];
+    nomina = (nRes.data || []).map(x => x.nombre);
+
+    const sel = document.getElementById("adminWeekSelect");
+    sel.innerHTML = allWeeks.map(w => `<option value="${w.id}">${w.titulo}${w.activa ? " (ACTIVA)" : ""}</option>`).join("");
+    if (!adminWeek || !allWeeks.some(w => w.id === adminWeek.id)) {
+      adminWeek = allWeeks.find(w => w.activa) || allWeeks[0];
+    }
+    sel.value = adminWeek.id;
+    document.getElementById("bulkNomina").value = nomina.join("\n");
+    await adminChangeWeek();
+  }
+
+  async function adminChangeWeek() {
+    const id = document.getElementById("adminWeekSelect").value;
+    adminWeek = allWeeks.find(w => w.id === id);
+    const { data } = await sb.from("pedidos").select("*").eq("semana_id", adminWeek.id).order("trabajador", { ascending: true });
+    adminOrders = data || [];
+
+    const badge = adminWeek.cerrada
+      ? '<span class="pill pill-red">Cerrada</span>'
+      : '<span class="pill pill-green">Abierta</span>';
+    document.getElementById("adminWeekStatus").innerHTML = badge;
+    document.getElementById("btnToggleClosed").textContent = adminWeek.cerrada ? "Reabrir pedidos" : "Cerrar pedidos";
+
+    renderSummaryTable();
+    renderSpecialsTable();
+    renderMenuEditor(adminWeek.id, adminWeek.titulo, adminWeek.minuta);
+    renderOrdersTable();
+  }
+
+  async function toggleWeekClosed() {
+    const next = !adminWeek.cerrada;
+    await sb.from("semanas").update({ cerrada: next }).eq("id", adminWeek.id);
+    adminWeek.cerrada = next;
+    await adminChangeWeek();
+  }
+
+  function computeSummaryRows() {
+    const totals = { Normal: 0, "Hipocalórico": 0, Pescetariano: 0, totalPedir: 0, "No almuerzo": 0 };
+    const rows = DAYS.map(d => {
+      const feriado = adminWeek.minuta[d.key]?.feriado;
+      const c = { Normal: 0, "Hipocalórico": 0, Pescetariano: 0, "No almuerzo": 0 };
+      if (!feriado) {
+        adminOrders.forEach(o => {
+          const val = o.elecciones?.[d.key] || "No almuerzo";
+          if (c[val] !== undefined) c[val]++;
+        });
+      }
+      const totalPedir = c.Normal + c["Hipocalórico"] + c.Pescetariano;
+      totals.Normal += c.Normal;
+      totals["Hipocalórico"] += c["Hipocalórico"];
+      totals.Pescetariano += c.Pescetariano;
+      totals.totalPedir += totalPedir;
+      totals["No almuerzo"] += c["No almuerzo"];
+      return { day: d, label: dayLabelWithNum(adminWeek.id, d) + (feriado ? " (Feriado)" : ""), ...c, totalPedir };
+    });
+    return { rows, totals };
+  }
+
+  function renderSummaryTable() {
+    const { rows, totals } = computeSummaryRows();
+    document.getElementById("summaryTbody").innerHTML =
+      rows.map(r => `<tr>
+        <td><b>${r.label}</b></td>
+        <td class="num">${r.Normal}</td>
+        <td class="num">${r["Hipocalórico"]}</td>
+        <td class="num">${r.Pescetariano}</td>
+        <td class="num" style="background:#eff6ff; color:var(--primary);">${r.totalPedir}</td>
+        <td class="num" style="color:var(--muted);">${r["No almuerzo"]}</td>
+      </tr>`).join("") +
+      `<tr style="background:#f8fafc; font-weight:800;">
+        <td>TOTAL SEMANAL</td>
+        <td class="num">${totals.Normal}</td>
+        <td class="num">${totals["Hipocalórico"]}</td>
+        <td class="num">${totals.Pescetariano}</td>
+        <td class="num" style="background:#dbeafe; color:var(--primary);">${totals.totalPedir}</td>
+        <td class="num">${totals["No almuerzo"]}</td>
+      </tr>`;
+
+    const orderedSet = new Set(adminOrders.map(o => o.trabajador.toLowerCase()));
+    const missing = nomina.filter(n => !orderedSet.has(n.toLowerCase()));
+    document.getElementById("missingTitle").textContent = `Faltantes por pedir (${missing.length} de ${nomina.length})`;
+    document.getElementById("missingList").textContent = missing.length ? missing.join(", ") : "¡Todos los trabajadores de la nómina ya pidieron!";
+  }
+
+  function copyMissing() {
+    const orderedSet = new Set(adminOrders.map(o => o.trabajador.toLowerCase()));
+    const missing = nomina.filter(n => !orderedSet.has(n.toLowerCase()));
+    if (!missing.length) { alert("No falta nadie."); return; }
+    const txt = `Hola equipo, recuerden pedir su almuerzo (${adminWeek.titulo}). Aún faltan:\n- ` + missing.join("\n- ");
+    navigator.clipboard.writeText(txt).then(() => alert("Lista copiada. Pégala en WhatsApp."));
+  }
+
+  function getSpecialsList() {
+    const list = [];
+    DAYS.forEach(d => {
+      const dm = adminWeek.minuta[d.key];
+      if (!dm || dm.feriado) return;
+      ["Hipocalórico", "Pescetariano"].forEach(tipo => {
+        const matches = adminOrders
+          .filter(o => o.elecciones?.[d.key] === tipo)
+          .sort((a, b) => a.trabajador.localeCompare(b.trabajador));
+        matches.forEach(o => {
+          list.push({
+            dayKey: d.key,
+            dia: dayLabelWithNum(adminWeek.id, d),
+            tipo,
+            trabajador: o.trabajador + (o.es_visita ? " (Visita)" : ""),
+            plato: tipo === "Hipocalórico" ? (dm.hipo || "-") : (dm.pesce || "-")
+          });
+        });
+      });
+    });
+    return list;
+  }
+
+  function renderSpecialsTable() {
+    const filter = document.getElementById("specialDayFilter").value;
+    const list = getSpecialsList().filter(x => filter === "all" || x.dayKey === filter);
+    document.getElementById("specialsTbody").innerHTML = list.length
+      ? list.map(x => `<tr>
+          <td><b>${x.dia}</b></td>
+          <td><span class="opt-tag ${x.tipo === "Hipocalórico" ? "tag-hipo" : "tag-pesce"}">${x.tipo}</span></td>
+          <td>${x.trabajador}</td>
+          <td>${x.plato}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="4" style="text-align:center; color:var(--muted);">No hay pedidos Hipocalóricos ni Pescetarianos registrados.</td></tr>`;
+  }
+
+  function renderOrdersTable() {
+    document.getElementById("ordersCountTitle").textContent = `Pedidos registrados (${adminOrders.length})`;
+    document.getElementById("ordersTbody").innerHTML = adminOrders.length
+      ? adminOrders.map(o => {
+          const res = DAYS.filter(d => !adminWeek.minuta[d.key]?.feriado)
+            .map(d => `${d.short}: ${o.elecciones?.[d.key] || "-"}`).join(" | ");
+          return `<tr>
+            <td><b>${o.trabajador}</b>${o.es_visita ? ' <span class="pill" style="background:#fef3c7;color:#92400e;">Visita</span>' : ""}</td>
+            <td style="font-size:.82rem; color:var(--muted);">${res}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteOrder(${o.id}, '${o.trabajador.replace(/'/g, "\\'")}')">Anular</button></td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="3" style="text-align:center; color:var(--muted);">Aún no hay pedidos esta semana.</td></tr>`;
+  }
+
+  async function deleteOrder(orderId, nombre) {
+    if (!confirm(`¿Anular el pedido de ${nombre}?`)) return;
+    const { error } = await sb.from("pedidos").delete().eq("id", orderId);
+    if (error) { alert("Error: " + error.message); return; }
+    await adminChangeWeek();
+  }
+
+  async function saveBulkNomina() {
+    const raw = document.getElementById("bulkNomina").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const uniqueNames = [...new Set(raw)];
+    if (!uniqueNames.length) { alert("Pega al menos un nombre."); return; }
+
+    await sb.from("nomina").update({ activo: false }).neq("id", 0);
+    const rows = uniqueNames.map(nombre => ({ nombre, activo: true }));
+    const { error } = await sb.from("nomina").upsert(rows, { onConflict: "nombre" });
+    if (error) { alert("Error guardando nómina: " + error.message); return; }
+    alert(`Nómina actualizada: ${uniqueNames.length} personas activas.`);
+    await loadAdminPanel();
+  }
+
+  function prepareNewWeek() {
+    const val = document.getElementById("newMondayDate").value;
+    if (!val) { alert("Elige la fecha del lunes primero."); return; }
+    const title = buildWeekTitle(val);
+    const emptyMinuta = {};
+    DAYS.forEach(d => { emptyMinuta[d.key] = { feriado: false, normal: "", hipo: "", pesce: "", ensalada: "", postre: "" }; });
+    renderMenuEditor(val, title, emptyMinuta);
+    alert(`Semana lista para editar: ${title}. Completa los platos y presiona "Guardar y Activar esta semana".`);
+  }
+
+  function renderMenuEditor(weekId, title, minuta) {
+    editingWeekId = weekId;
+    editingWeekTitle = title;
+    const html = `<div class="alert alert-ok" style="margin-bottom:12px;">Editando: <b>${title}</b> (${weekId})</div>` +
+      DAYS.map(d => {
+        const dm = minuta[d.key] || { feriado: false, normal: "", hipo: "", pesce: "", ensalada: "", postre: "" };
+        return `<div style="border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <b>${dayLabelWithNum(weekId, d)}</b>
+            <label style="display:flex; align-items:center; gap:6px; margin:0; font-weight:600; font-size:.85rem;">
+              <input type="checkbox" id="ed_${d.key}_fer" ${dm.feriado ? "checked" : ""} /> Feriado / Sin servicio
+            </label>
+          </div>
+          <div style="display:grid; gap:7px;">
+            <input type="text" id="ed_${d.key}_norm" placeholder="Plato Normal" value="${(dm.normal||"").replace(/"/g,'&quot;')}" />
+            <input type="text" id="ed_${d.key}_hipo" placeholder="Plato Hipocalórico" value="${(dm.hipo||"").replace(/"/g,'&quot;')}" />
+            <input type="text" id="ed_${d.key}_pesce" placeholder="Plato Pescetariano" value="${(dm.pesce||"").replace(/"/g,'&quot;')}" />
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">
+              <input type="text" id="ed_${d.key}_ens" placeholder="Ensalada" value="${(dm.ensalada||"").replace(/"/g,'&quot;')}" />
+              <input type="text" id="ed_${d.key}_pos" placeholder="Postre" value="${(dm.postre||"").replace(/"/g,'&quot;')}" />
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+    document.getElementById("menuEditorFields").innerHTML = html;
+  }
+
+  async function saveAndActivateWeek() {
+    const minuta = {};
+    DAYS.forEach(d => {
+      minuta[d.key] = {
+        feriado: document.getElementById(`ed_${d.key}_fer`).checked,
+        normal: document.getElementById(`ed_${d.key}_norm`).value.trim(),
+        hipo: document.getElementById(`ed_${d.key}_hipo`).value.trim(),
+        pesce: document.getElementById(`ed_${d.key}_pesce`).value.trim(),
+        ensalada: document.getElementById(`ed_${d.key}_ens`).value.trim(),
+        postre: document.getElementById(`ed_${d.key}_pos`).value.trim()
+      };
+    });
+
+    await sb.from("semanas").update({ activa: false }).neq("id", editingWeekId);
+    const { error } = await sb.from("semanas").upsert({
+      id: editingWeekId,
+      titulo: editingWeekTitle,
+      activa: true,
+      cerrada: false,
+      minuta
+    }, { onConflict: "id" });
+
+    if (error) { alert("Error guardando semana: " + error.message); return; }
+    alert(`¡Listo! "${editingWeekTitle}" quedó guardada y activa para todos los celulares.`);
+    adminWeek = null;
+    await loadAdminPanel();
+  }
+
+  function unlockThisDevice() {
+    localStorage.removeItem(getLockKey(adminWeek.id));
+    if (activeWeek) localStorage.removeItem(getLockKey(activeWeek.id));
+    alert("Dispositivo desbloqueado para pruebas.");
+  }
+
+  function exportExcel() {
+    const wb = XLSX.utils.book_new();
+
+    const { rows, totals } = computeSummaryRows();
+    const sheet1Data = [
+      ["MINUTA SEMANAL TCI — " + adminWeek.titulo],
+      [],
+      ["Día", "Normal", "Hipocalórico", "Pescetariano", "TOTAL A PEDIR", "No almuerza"],
+      ...rows.map(r => [r.label, r.Normal, r["Hipocalórico"], r.Pescetariano, r.totalPedir, r["No almuerzo"]]),
+      ["TOTAL SEMANAL", totals.Normal, totals["Hipocalórico"], totals.Pescetariano, totals.totalPedir, totals["No almuerzo"]]
+    ];
+    const ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
+    ws1["!cols"] = [{ wch: 22 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 15 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws1, "Resumen_Diario");
+
+    const specials = getSpecialsList();
+    const sheet2Data = [
+      ["Día", "Tipo de Menú", "Trabajador", "Plato Asignado"],
+      ...specials.map(s => [s.dia, s.tipo, s.trabajador, s.plato])
+    ];
+    const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
+    ws2["!cols"] = [{ wch: 16 }, { wch: 16 }, { wch: 28 }, { wch: 42 }];
+    XLSX.utils.book_append_sheet(wb, ws2, "Especiales_ServiFood");
+
+    const headers = ["Trabajador", "Tipo", ...DAYS.map(d => dayLabelWithNum(adminWeek.id, d))];
+    const sheet3Data = [
+      headers,
+      ...adminOrders.map(o => [
+        o.trabajador,
+        o.es_visita ? "Visita" : "Nómina",
+        ...DAYS.map(d => adminWeek.minuta[d.key]?.feriado ? "Feriado" : (o.elecciones?.[d.key] || "No almuerzo"))
+      ])
+    ];
+    const ws3 = XLSX.utils.aoa_to_sheet(sheet3Data);
+    ws3["!cols"] = [{ wch: 28 }, { wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
+    XLSX.utils.book_append_sheet(wb, ws3, "Detalle_Nominal");
+
+    const mon = parseLocalDate(adminWeek.id);
+    const fri = addDays(adminWeek.id, 4);
+    const fname = `Pedidos_TCI_${mon.getDate()}_al_${fri.getDate()}_${MONTHS_SHORT[fri.getMonth()]}_${fri.getFullYear()}.xlsx`;
+    XLSX.writeFile(wb, fname);
+  }
+</script>
+</body>
+</html>
