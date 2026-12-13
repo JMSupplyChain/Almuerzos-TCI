@@ -519,7 +519,7 @@
     if (!nomina.length) { box.classList.add("hidden"); return; }
     const orderedSet = new Set(activeOrders.map(o => o.trabajador.toLowerCase()));
     const filtered = nomina.filter(n => n.toLowerCase().includes(q));
-    if (selectedWorker) { box.classList.add("hidden"); return; }
+    if (selectedWorker || q.length < 3) { box.classList.add("hidden"); return; }
     box.classList.remove("hidden");
     if (!filtered.length) {
       box.innerHTML = `<div class="search-item" style="color:var(--muted);">No encontrado. Usa el botón "Soy visita".</div>`;
