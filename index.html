@@ -518,7 +518,12 @@
     const box = document.getElementById("workerDropdown");
     if (!nomina.length) { box.classList.add("hidden"); return; }
     const orderedSet = new Set(activeOrders.map(o => o.trabajador.toLowerCase()));
-    const filtered = nomina.filter(n => n.toLowerCase().includes(q));
+   const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    const filtered = nomina.filter(n => {
+      const full = norm(n);
+      return words.every(w => full.includes(w));
+    });
     if (selectedWorker || q.length < 3) { box.classList.add("hidden"); return; }
     box.classList.remove("hidden");
     if (!filtered.length) {
