@@ -69,22 +69,46 @@
     .alert-err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     .alert-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .day-card { border-left: 5px solid var(--primary); }
+    .day-card.day-done { border-left-color: var(--success); }
     .day-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .day-title { font-size: 1.08rem; font-weight: 800; color: var(--primary); }
     .extras { font-size: .82rem; color: var(--muted); background: #f8fafc; padding: 7px 10px; border-radius: 8px; margin-bottom: 10px; }
-    .options-grid { display: grid; gap: 9px; }
+    .options-grid { display: grid; gap: 10px; }
+
+    /* BOTONES DE ELECCIÓN CON TICKET VISIBLE */
     .opt-btn {
-      text-align: left; padding: 13px 14px; border-radius: 11px; border: 2px solid #e2e8f0;
+      display: flex; align-items: center; gap: 14px;
+      text-align: left; padding: 14px; border-radius: 12px; border: 2px solid #cbd5e1;
       background: #fff; cursor: pointer; transition: .12s; width: 100%;
     }
-    .opt-btn:hover { border-color: #93c5fd; background: #f8fafc; }
-    .opt-btn.selected { border-color: var(--primary-light); background: #eff6ff; box-shadow: 0 0 0 2px rgba(37,99,235,.15); }
-    .opt-tag { display: inline-block; font-size: .75rem; font-weight: 800; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; margin-bottom: 4px; }
+    .opt-btn:hover { border-color: #60a5fa; background: #f8fafc; }
+    .opt-btn.selected {
+      border: 3px solid var(--success);
+      background: #f0fdf4;
+      box-shadow: 0 3px 10px rgba(22, 163, 74, .18);
+    }
+    .radio-dot {
+      flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
+      border: 2.5px solid #94a3b8; background: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; font-weight: 900; color: transparent; transition: .12s;
+    }
+    .opt-btn.selected .radio-dot {
+      border-color: var(--success); background: var(--success); color: #fff;
+    }
+    .opt-content { flex: 1; }
+    .opt-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .opt-tag { display: inline-block; font-size: .75rem; font-weight: 800; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; }
     .tag-normal { background: #dbeafe; color: #1e40af; }
     .tag-hipo { background: #dcfce7; color: #166534; }
     .tag-pesce { background: #ffedd5; color: #9a3412; }
     .tag-no { background: #e2e8f0; color: #475569; }
-    .opt-dish { display: block; font-size: .98rem; font-weight: 600; color: var(--text); }
+    .chosen-badge {
+      font-size: .74rem; font-weight: 800; color: #166534;
+      background: #bbf7d0; padding: 2px 8px; border-radius: 99px;
+    }
+    .opt-dish { display: block; font-size: 1rem; font-weight: 600; color: var(--text); }
+
     .confirm-box { text-align: center; padding: 28px 18px; }
     .check-circle {
       width: 68px; height: 68px; border-radius: 50%; background: #dcfce7; color: var(--success);
@@ -123,6 +147,10 @@
       display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px;
     }
     .modal { background: #fff; border-radius: 14px; padding: 22px; width: 100%; max-width: 340px; }
+    .import-box {
+      background: #f8fafc; border: 1.5px dashed #94a3b8; border-radius: 12px;
+      padding: 14px; margin-bottom: 16px;
+    }
   </style>
 </head>
 <body>
@@ -144,14 +172,12 @@
   <div id="workerView">
     <div id="loadingBox" class="card" style="text-align:center; padding:30px;">Cargando minuta de la semana...</div>
 
-    <!-- Pantalla cerrada por RRHH -->
     <div id="closedCard" class="card confirm-box hidden">
       <div class="check-circle" style="background:#fee2e2; color:#dc2626;">!</div>
       <h2>Pedidos cerrados</h2>
       <p style="color:var(--muted); margin-top:8px;">La recepción de almuerzos para esta semana ya cerró.<br>Para cambios o solicitudes, contacta a Héctor (RRHH).</p>
     </div>
 
-    <!-- Pantalla final bloqueada tras pedir -->
     <div id="lockedCard" class="card confirm-box hidden">
       <div class="check-circle">✓</div>
       <h2 style="font-size:1.3rem;">¡Gracias por tu elección!</h2>
@@ -160,7 +186,6 @@
       <p style="font-size:.86rem; color:var(--muted);">Tu pedido ya fue enviado a RRHH. Puedes cerrar esta ventana.<br>Si necesitas modificar algo, avisa a Héctor.</p>
     </div>
 
-    <!-- Formulario de selección -->
     <div id="formWrap" class="hidden">
       <div class="card">
         <h2>1. Selecciona tu nombre</h2>
@@ -278,7 +303,7 @@
 
     <!-- TAB 3: SEMANAS Y MINUTA -->
     <div id="tab-minuta" class="card hidden">
-      <h3>Crear nueva semana o editar actual</h3>
+      <h3>1. Crear nueva semana o editar actual</h3>
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px; background:#f8fafc; padding:12px; border-radius:10px;">
         <div style="flex:1; min-width:190px;">
           <label>Fecha del Lunes (para nueva semana)</label>
@@ -286,6 +311,42 @@
         </div>
         <button class="btn btn-primary btn-sm" onclick="prepareNewWeek()">Preparar semana nueva</button>
       </div>
+
+      <!-- CARGA RÁPIDA SIN TIPEAR -->
+      <div class="import-box">
+        <h3 style="margin-bottom:6px; color:var(--primary);">2. Carga rápida del menú (sin tipear)</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button class="btn btn-outline btn-sm" onclick="toggleQuickBox('excel')">Pegar desde Excel / Correo</button>
+          <button class="btn btn-outline btn-sm" onclick="toggleQuickBox('photo')">Leer foto de la minuta (IA)</button>
+        </div>
+
+        <!-- Opción A: Pegar tabla desde Excel -->
+        <div id="quickExcelBox" class="hidden">
+          <p style="font-size:.83rem; color:var(--muted); margin-bottom:6px;">
+            Copia las 5 filas (Normal, Hipocalórico, Pescetariano, Ensalada, Postre) de Lunes a Viernes desde Excel y pégalas aquí:
+          </p>
+          <textarea id="excelPasteArea" rows="5" placeholder="Pega aquí las filas copiadas desde Excel..."></textarea>
+          <div class="row-actions">
+            <button class="btn btn-primary btn-sm" onclick="applyExcelPaste()">Rellenar menú automáticamente</button>
+          </div>
+        </div>
+
+        <!-- Opción B: Leer foto con Gemini -->
+        <div id="quickPhotoBox" class="hidden">
+          <p style="font-size:.83rem; color:var(--muted); margin-bottom:8px;">
+            Sube la foto de la minuta de Servi Food y el sistema rellenará los platos de Lunes a Viernes.
+          </p>
+          <div style="margin-bottom:8px;">
+            <label style="font-size:.82rem;">API Key gratuita de Google AI Studio (se guarda en este navegador)</label>
+            <input type="password" id="geminiKeyInput" placeholder="AIza..." style="padding:8px 10px; font-size:.88rem;" onchange="localStorage.setItem('tci_gemini_key', this.value.trim())" />
+          </div>
+          <input type="file" id="menuPhotoInput" accept="image/*" style="margin-bottom:10px; font-size:.9rem;" />
+          <div class="row-actions" style="margin-top:0;">
+            <button class="btn btn-primary btn-sm" id="btnReadPhoto" onclick="readMenuFromPhoto()">Leer foto y rellenar menú</button>
+          </div>
+        </div>
+      </div>
+
       <div id="menuEditorFields"></div>
       <div class="row-actions" style="margin-top:16px;">
         <button class="btn btn-success" onclick="saveAndActivateWeek()">Guardar y Activar esta semana</button>
@@ -330,13 +391,9 @@
 </div>
 
 <script>
-  // =========================================================================
-  // CONFIGURACIÓN DE SUPABASE
-  // =========================================================================
   const SUPABASE_URL = "https://xefwxstwpbfjuqxrwjfb.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_LaOSlIq-PFnkgeovRvxyRw_i4lc9cQL";
   const PIN_RRHH = "1234";
-  // =========================================================================
 
   const DAYS = [
     { key: "lunes", label: "Lunes", short: "Lun", offset: 0 },
@@ -389,11 +446,9 @@
   }
 
   window.addEventListener("DOMContentLoaded", async () => {
-    if (SUPABASE_URL.includes("PEGA_AQUI") || SUPABASE_ANON_KEY.includes("PEGA_AQUI")) {
-      document.getElementById("setupAlert").classList.remove("hidden");
-      document.getElementById("loadingBox").classList.add("hidden");
-      return;
-    }
+    const savedGemini = localStorage.getItem("tci_gemini_key");
+    if (savedGemini) document.getElementById("geminiKeyInput").value = savedGemini;
+
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     await loadInitialData();
   });
@@ -417,7 +472,6 @@
 
     const oRes = await sb.from("pedidos").select("*").eq("semana_id", activeWeek.id);
     activeOrders = oRes.data || [];
-
     renderWorkerView();
   }
 
@@ -457,20 +511,11 @@
   function renderWorkerDropdown() {
     const q = document.getElementById("workerSearch").value.trim().toLowerCase();
     const box = document.getElementById("workerDropdown");
-    if (!nomina.length) {
-      box.classList.add("hidden");
-      return;
-    }
+    if (!nomina.length) { box.classList.add("hidden"); return; }
     const orderedSet = new Set(activeOrders.map(o => o.trabajador.toLowerCase()));
     const filtered = nomina.filter(n => n.toLowerCase().includes(q));
-    if (!q && !selectedWorker) {
-      box.classList.remove("hidden");
-    } else if (selectedWorker) {
-      box.classList.add("hidden");
-      return;
-    } else {
-      box.classList.remove("hidden");
-    }
+    if (selectedWorker) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
     if (!filtered.length) {
       box.innerHTML = `<div class="search-item" style="color:var(--muted);">No encontrado. Usa el botón "Soy visita".</div>`;
       return;
@@ -536,16 +581,28 @@
         { val: "No almuerzo", tag: "tag-no", label: "No almuerzo", dish: "No pedir colación este día" }
       ];
       return `
-        <div class="card day-card">
-          <div class="day-header"><span class="day-title">${dayLabelWithNum(activeWeek.id, d)}</span></div>
+        <div class="card day-card ${chosen ? "day-done" : ""}">
+          <div class="day-header">
+            <span class="day-title">${dayLabelWithNum(activeWeek.id, d)}</span>
+            ${chosen ? '<span class="pill pill-green">✓ Listo</span>' : '<span class="pill" style="background:#f1f5f9;color:#64748b;">Elige 1 opción</span>'}
+          </div>
           <div class="extras">🥗 <b>Ensalada:</b> ${dm.ensalada || "-"} &nbsp;|&nbsp; 🍮 <b>Postre:</b> ${dm.postre || "-"}</div>
           <div class="options-grid">
-            ${opts.map(o => `
-              <button type="button" class="opt-btn ${chosen === o.val ? "selected" : ""}" onclick="pickOption('${d.key}','${o.val}')">
-                <span class="opt-tag ${o.tag}">${o.label}</span>
-                <span class="opt-dish">${o.dish}</span>
-              </button>
-            `).join("")}
+            ${opts.map(o => {
+              const isSel = chosen === o.val;
+              return `
+                <button type="button" class="opt-btn ${isSel ? "selected" : ""}" onclick="pickOption('${d.key}','${o.val}')">
+                  <span class="radio-dot">${isSel ? "✓" : ""}</span>
+                  <span class="opt-content">
+                    <span class="opt-top">
+                      <span class="opt-tag ${o.tag}">${o.label}</span>
+                      ${isSel ? '<span class="chosen-badge">✓ ELEGIDO</span>' : ""}
+                    </span>
+                    <span class="opt-dish">${o.dish}</span>
+                  </span>
+                </button>
+              `;
+            }).join("")}
           </div>
         </div>
       `;
@@ -587,11 +644,9 @@
     btn.textContent = "Confirmar y Enviar Pedido";
 
     if (error) {
-      if (error.code === "23505") {
-        errBox.textContent = "Este nombre ya registró su pedido esta semana. Contacta a Héctor (RRHH).";
-      } else {
-        errBox.textContent = "Error al guardar: " + error.message;
-      }
+      errBox.textContent = error.code === "23505"
+        ? "Este nombre ya registró su pedido esta semana. Contacta a Héctor (RRHH)."
+        : "Error al guardar: " + error.message;
       errBox.classList.remove("hidden");
       return;
     }
@@ -602,6 +657,7 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // ==================== PANEL RRHH ====================
   function openPinModal() {
     if (!document.getElementById("adminView").classList.contains("hidden")) { exitAdmin(); return; }
     document.getElementById("pinInput").value = "";
@@ -632,6 +688,84 @@
     document.getElementById("tab-" + tabName).classList.remove("hidden");
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
     if (btn) btn.classList.add("active");
+  }
+
+  function toggleQuickBox(type) {
+    const ex = document.getElementById("quickExcelBox");
+    const ph = document.getElementById("quickPhotoBox");
+    if (type === "excel") {
+      ex.classList.toggle("hidden");
+      ph.classList.add("hidden");
+    } else {
+      ph.classList.toggle("hidden");
+      ex.classList.add("hidden");
+    }
+  }
+
+  function applyExcelPaste() {
+    const text = document.getElementById("excelPasteArea").value.trim();
+    if (!text) { alert("Pega primero las filas copiadas desde Excel."); return; }
+    const lines = text.split(/\r?\n/).filter(l => l.trim() !== "");
+    const rows = lines.map(l => l.split("\t").map(c => c.trim()));
+    const fields = ["norm", "hipo", "pesce", "ens", "pos"];
+
+    rows.slice(0, 5).forEach((cols, rIdx) => {
+      // Si la primera columna trae el título (ej: "NORMAL", "HIPOCALÓRICO"), la saltamos
+      let start = 0;
+      if (cols.length >= 6 || /^(normal|hipocal|pescet|ensalada|postre)/i.test(cols[0])) start = 1;
+      DAYS.forEach((d, dIdx) => {
+        const val = cols[start + dIdx] || "";
+        const input = document.getElementById(`ed_${d.key}_${fields[rIdx]}`);
+        if (input) input.value = val;
+      });
+    });
+    alert("¡Menú rellenado! Revisa los platos abajo y presiona 'Guardar y Activar esta semana'.");
+  }
+
+  async function readMenuFromPhoto() {
+    const apiKey = document.getElementById("geminiKeyInput").value.trim();
+    const file = document.getElementById("menuPhotoInput").files[0];
+    if (!apiKey) { alert("Pega tu API Key gratuita de Google AI Studio primero."); return; }
+    if (!file) { alert("Selecciona la imagen de la minuta primero."); return; }
+
+    const btn = document.getElementById("btnReadPhoto");
+    btn.disabled = true;
+    btn.textContent = "Leyendo imagen...";
+
+    try {
+      const base64 = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result.split(",")[1]);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+
+      const prompt = `Lee esta tabla de minuta semanal de almuerzo y devuelve ÚNICAMENTE un JSON válido (sin markdown ni texto extra) con esta estructura exacta:
+{"lunes":{"feriado":false,"normal":"","hipo":"","pesce":"","ensalada":"","postre":""},"martes":{...},"miercoles":{...},"jueves":{...},"viernes":{...}}
+Si un día está en blanco en la tabla, pon "feriado": true y textos vacíos.`;
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: base64 } }] }]
+        })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message);
+
+      let rawText = data.candidates[0].content.parts[0].text.trim();
+      rawText = rawText.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
+      const parsed = JSON.parse(rawText);
+
+      renderMenuEditor(editingWeekId, editingWeekTitle, parsed);
+      alert("¡Foto leída con éxito! Revisa que los platos estén bien y presiona 'Guardar y Activar esta semana'.");
+    } catch (err) {
+      alert("No se pudo leer la imagen: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Leer foto y rellenar menú";
+    }
   }
 
   async function loadAdminPanel() {
@@ -811,7 +945,7 @@
     const emptyMinuta = {};
     DAYS.forEach(d => { emptyMinuta[d.key] = { feriado: false, normal: "", hipo: "", pesce: "", ensalada: "", postre: "" }; });
     renderMenuEditor(val, title, emptyMinuta);
-    alert(`Semana lista para editar: ${title}. Completa los platos y presiona "Guardar y Activar esta semana".`);
+    alert(`Semana lista para editar: ${title}. Ahora puedes pegar desde Excel o leer la foto arriba.`);
   }
 
   function renderMenuEditor(weekId, title, minuta) {
