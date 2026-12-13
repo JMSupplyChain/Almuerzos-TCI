@@ -33,6 +33,11 @@
     }
     header h1 { font-size: 1.15rem; font-weight: 700; }
     header .sub { font-size: .82rem; opacity: .9; margin-top: 2px; }
+    .header-brand { display: flex; align-items: center; gap: 12px; }
+    .header-logo {
+      height: 38px; width: auto; max-width: 110px; object-fit: contain;
+      border-radius: 6px; background: #fff; padding: 3px 5px;
+    }
     .btn-ghost {
       background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.35);
       padding: 8px 12px; border-radius: 8px; font-size: .85rem; cursor: pointer; font-weight: 600;
@@ -156,9 +161,12 @@
 <body>
 
 <header>
-  <div>
-    <h1>Almuerzos TCI</h1>
-    <div class="sub" id="headerWeek">Cargando semana...</div>
+  <div class="header-brand">
+    <img src="/logo.png" alt="Logo TCI" class="header-logo" onerror="this.style.display='none'" />
+    <div>
+      <h1>Almuerzos TCI</h1>
+      <div class="sub" id="headerWeek">Cargando semana...</div>
+    </div>
   </div>
   <button class="btn-ghost" id="btnToggleAdmin" onclick="openPinModal()">Acceso RRHH</button>
 </header>
@@ -171,7 +179,7 @@
     <div id="closedCard" class="card confirm-box hidden">
       <div class="check-circle" style="background:#fee2e2; color:#dc2626;">!</div>
       <h2>Pedidos cerrados</h2>
-      <p style="color:var(--muted); margin-top:8px;">La recepción de almuerzos para esta semana ya cerró.<br>Para cambios o solicitudes, contacta a Héctor (RRHH).</p>
+      <p style="color:var(--muted); margin-top:8px;">La recepción de almuerzos para esta semana ya cerró.<br>Si desea modificar su opción o ante algún problema, comunicarse con RRHH de obra.</p>
     </div>
 
     <div id="lockedCard" class="card confirm-box hidden">
@@ -179,7 +187,7 @@
       <h2 style="font-size:1.3rem;">¡Gracias por tu elección!</h2>
       <p id="lockedName" style="font-weight:700; margin-top:6px;"></p>
       <div class="mini-summary" id="lockedSummary"></div>
-      <p style="font-size:.86rem; color:var(--muted);">Tu pedido ya fue enviado a RRHH. Puedes cerrar esta ventana.<br>Si necesitas modificar algo, avisa a Héctor.</p>
+      <p style="font-size:.86rem; color:var(--muted);">Tu pedido ya fue enviado a RRHH. Puedes cerrar esta ventana.<br>Si desea modificar su opción o ante algún problema, comunicarse con RRHH de obra.</p>
     </div>
 
     <div id="formWrap" class="hidden">
@@ -206,7 +214,7 @@
         </div>
 
         <div id="alreadyOrderedAlert" class="alert alert-warn hidden" style="margin-top:12px;">
-          Este nombre ya registró su pedido esta semana. Si necesitas un cambio, contacta a Héctor (RRHH).
+          Este nombre ya registró su pedido esta semana. Si desea modificar su opción o ante algún problema, comunicarse con RRHH de obra.
         </div>
       </div>
 
@@ -634,7 +642,7 @@
 
     if (error) {
       errBox.textContent = error.code === "23505"
-        ? "Este nombre ya registró su pedido esta semana. Contacta a Héctor (RRHH)."
+        ? "Este nombre ya registró su pedido esta semana. Si desea modificar su opción o ante algún problema, comunicarse con RRHH de obra."
         : "Error al guardar: " + error.message;
       errBox.classList.remove("hidden");
       return;
