@@ -336,10 +336,7 @@
           <p style="font-size:.83rem; color:var(--muted); margin-bottom:8px;">
             Sube la foto de la minuta de Servi Food y el sistema rellenará los platos de Lunes a Viernes.
           </p>
-          <div style="margin-bottom:8px;">
-            <label style="font-size:.82rem;">API Key gratuita de Google AI Studio (se guarda en este navegador)</label>
-            <input type="password" id="geminiKeyInput" placeholder="AIza..." style="padding:8px 10px; font-size:.88rem;" onchange="localStorage.setItem('tci_gemini_key', this.value.trim())" />
-          </div>
+       
           <input type="file" id="menuPhotoInput" accept="image/*" style="margin-bottom:10px; font-size:.9rem;" />
           <div class="row-actions" style="margin-top:0;">
             <button class="btn btn-primary btn-sm" id="btnReadPhoto" onclick="readMenuFromPhoto()">Leer foto y rellenar menú</button>
@@ -446,8 +443,7 @@
   }
 
   window.addEventListener("DOMContentLoaded", async () => {
-    const savedGemini = localStorage.getItem("tci_gemini_key");
-    if (savedGemini) document.getElementById("geminiKeyInput").value = savedGemini;
+  
 
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     await loadInitialData();
@@ -722,15 +718,39 @@
     alert("¡Menú rellenado! Revisa los platos abajo y presiona 'Guardar y Activar esta semana'.");
   }
 
-  async function readMenuFromPhoto() {
-    const apiKey = document.getElementById("geminiKeyInput").value.trim();
+ async function readMenuFromPhoto() {
     const file = document.getElementById("menuPhotoInput").files[0];
-    if (!apiKey) { alert("Pega tu API Key gratuita de Google AI Studio primero."); return; }
     if (!file) { alert("Selecciona la imagen de la minuta primero."); return; }
 
     const btn = document.getElementById("btnReadPhoto");
     btn.disabled = true;
     btn.textContent = "Leyendo imagen...";
+
+    try {
+      const base64 = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result.split(",")[1]);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+
+      const res = await fetch("/api/leer-menu", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ base64, mimeType: file.type || "image/jpeg" })
+      });
+      const parsed = await res.json();
+      if (!res.ok || parsed.error) throw new Error(parsed.error || "Error en el servidor");
+
+      renderMenuEditor(editingWeekId, editingWeekTitle, parsed);
+      alert("¡Foto leída con éxito! Revisa que los platos estén bien y presiona 'Guardar y Activar esta semana'.");
+    } catch (err) {
+      alert("No se pudo leer la imagen: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Leer foto y rellenar menú";
+    }
+  }
 
     try {
       const base64 = await new Promise((resolve, reject) => {
