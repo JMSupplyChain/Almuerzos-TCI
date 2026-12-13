@@ -324,7 +324,6 @@
           <button class="btn btn-outline btn-sm" onclick="toggleQuickBox('photo')">Leer foto de la minuta (IA)</button>
         </div>
 
-        <!-- Opción A: Pegar tabla desde Excel -->
         <div id="quickExcelBox" class="hidden">
           <p style="font-size:.83rem; color:var(--muted); margin-bottom:6px;">
             Copia las 5 filas (Normal, Hipocalórico, Pescetariano, Ensalada, Postre) de Lunes a Viernes desde Excel y pégalas aquí:
@@ -335,7 +334,6 @@
           </div>
         </div>
 
-        <!-- Opción B: Leer foto (sin pedir API Key) -->
         <div id="quickPhotoBox" class="hidden">
           <p style="font-size:.83rem; color:var(--muted); margin-bottom:8px;">
             Sube la foto de la minuta de Servi Food y el sistema rellenará los platos de Lunes a Viernes automáticamente.
@@ -355,11 +353,21 @@
 
     <!-- TAB 4: NÓMINA Y PEDIDOS -->
     <div id="tab-nomina" class="card hidden">
-      <h3>Actualizar nómina activa (pegar desde Excel)</h3>
-      <p style="font-size:.85rem; color:var(--muted); margin-bottom:8px;">
-        Copia la columna de nombres de las personas activas esta semana en tu Excel y pégala aquí (un nombre por línea). Quienes estén en descanso quedan inactivos automáticamente.
+      <h3>Actualizar nómina activa</h3>
+
+      <!-- IMPORTAR DIRECTO DESDE ARCHIVO EXCEL -->
+      <div class="import-box" style="margin-bottom:12px;">
+        <label style="margin-bottom:4px; color:var(--primary);">Cargar archivo Excel de personal (.xlsx, .xls, .csv)</label>
+        <p style="font-size:.82rem; color:var(--muted); margin-bottom:8px;">
+          Sube tu planilla de personal; detecta los nombres automáticamente y elimina duplicados.
+        </p>
+        <input type="file" id="nominaExcelInput" accept=".xlsx,.xls,.csv" onchange="importNominaFromExcel(event)" style="font-size:.9rem;" />
+      </div>
+
+      <p style="font-size:.84rem; color:var(--muted); margin-bottom:6px;">
+        Lista de trabajadores activos (puedes revisarla, editarla o pegar nombres manualmente):
       </p>
-      <textarea id="bulkNomina" rows="6" placeholder="Juan Pérez&#10;María González&#10;Carlos Muñoz"></textarea>
+      <textarea id="bulkNomina" rows="7" placeholder="Juan Pérez&#10;María González&#10;Carlos Muñoz"></textarea>
       <div class="row-actions">
         <button class="btn btn-primary btn-sm" onclick="saveBulkNomina()">Guardar Nómina Activa</button>
       </div>
@@ -752,6 +760,75 @@
     }
   }
 
+  // ==================== IMPORTAR NÓMINA DESDE EXCEL ====================
+  async function importNominaFromExcel(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      const data = await file.arrayBuffer();
+      const wb = XLSX.read(data, { type: "array" });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+      if (!rows.length) { alert("El archivo Excel está vacío."); return; }
+
+      let headerRowIdx = -1;
+      let nameCol = -1;
+      let lastNameCol = -1;
+
+      for (let i = 0; i < Math.min(rows.length, 10); i++) {
+        const row = rows[i].map(c => String(c || "").trim().toLowerCase());
+        const idxFull = row.findIndex(c => /^(nombre\s*completo|trabajador|empleado|colaborador|personal|nombres?\s*y\s*apellidos?)$/.test(c));
+        const idxName = row.findIndex(c => /^nombres?$/.test(c));
+        const idxLast = row.findIndex(c => /^apellidos?$/.test(c));
+
+        if (idxFull !== -1) { headerRowIdx = i; nameCol = idxFull; break; }
+        if (idxName !== -1) { headerRowIdx = i; nameCol = idxName; lastNameCol = idxLast; break; }
+      }
+
+      if (nameCol === -1) {
+        const firstNonEmpty = rows[0].findIndex(c => String(c || "").trim() !== "");
+        nameCol = firstNonEmpty !== -1 ? firstNonEmpty : 0;
+      }
+
+      const seen = new Set();
+      const cleanNames = [];
+      let duplicates = 0;
+
+      for (let i = headerRowIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || !r.length) continue;
+        let full = String(r[nameCol] || "").trim();
+        if (lastNameCol !== -1) {
+          const last = String(r[lastNameCol] || "").trim();
+          if (last) full = `${full} ${last}`.trim();
+        }
+        full = full.replace(/\s+/g, " ");
+        if (!full || full.length < 3 || /^\d+$/.test(full)) continue;
+
+        const key = full.toLowerCase();
+        if (seen.has(key)) {
+          duplicates++;
+        } else {
+          seen.add(key);
+          cleanNames.push(full);
+        }
+      }
+
+      if (!cleanNames.length) {
+        alert("No se encontraron nombres válidos en el archivo.");
+        return;
+      }
+
+      document.getElementById("bulkNomina").value = cleanNames.join("\n");
+      const dupMsg = duplicates ? ` (se eliminaron ${duplicates} duplicados)` : "";
+      alert(`¡Listo! Se cargaron ${cleanNames.length} trabajadores desde el Excel${dupMsg}. Revisa la lista y presiona "Guardar Nómina Activa".`);
+    } catch (err) {
+      alert("No se pudo leer el archivo Excel: " + err.message);
+    } finally {
+      event.target.value = "";
+    }
+  }
+
   async function loadAdminPanel() {
     const [wRes, nRes] = await Promise.all([
       sb.from("semanas").select("*").order("id", { ascending: false }),
@@ -910,9 +987,14 @@
   }
 
   async function saveBulkNomina() {
-    const raw = document.getElementById("bulkNomina").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    const uniqueNames = [...new Set(raw)];
-    if (!uniqueNames.length) { alert("Pega al menos un nombre."); return; }
+    const raw = document.getElementById("bulkNomina").value.split(/\r?\n/).map(s => s.trim().replace(/\s+/g, " ")).filter(Boolean);
+    const seen = new Set();
+    const uniqueNames = [];
+    raw.forEach(n => {
+      const k = n.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); uniqueNames.push(n); }
+    });
+    if (!uniqueNames.length) { alert("Pega o carga al menos un nombre."); return; }
 
     await sb.from("nomina").update({ activo: false }).neq("id", 0);
     const rows = uniqueNames.map(nombre => ({ nombre, activo: true }));
