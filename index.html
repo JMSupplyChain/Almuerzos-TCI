@@ -51,7 +51,7 @@
     h2 { font-size: 1.1rem; margin-bottom: 10px; color: var(--primary); }
     h3 { font-size: 1rem; margin-bottom: 8px; }
     label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 6px; }
-    input[type="text"], input[type="password"], input[type="date"], select, textarea {
+    input[type="text"], input[type="password"], input[type="date"], input[type="month"], select, textarea {
       width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 10px;
       font-size: 1rem; background: #fff; color: var(--text);
     }
@@ -156,6 +156,11 @@
       background: #f8fafc; border: 1.5px dashed #94a3b8; border-radius: 12px;
       padding: 14px; margin-bottom: 16px;
     }
+    .monthly-box {
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px;
+      padding: 14px; margin-top: 16px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
   </style>
 </head>
 <body>
@@ -194,7 +199,7 @@
       <div class="card">
         <h2>1. Selecciona tu nombre</h2>
         <div id="nominaSection">
-          <input type="text" id="workerSearch" placeholder="Escribe tu nombre o apellido..." oninput="renderWorkerDropdown()" />
+          <input type="text" id="workerSearch" placeholder="Escribe al menos 3 letras de tu nombre o apellido..." oninput="renderWorkerDropdown()" />
           <div id="workerDropdown" class="search-list hidden"></div>
           <div id="selectedWorkerBox" class="alert alert-ok hidden" style="margin-top:10px; display:flex; justify-content:space-between; align-items:center;">
             <span id="selectedWorkerText"></span>
@@ -253,8 +258,8 @@
     <!-- TAB 1: RESUMEN Y EXCEL -->
     <div id="tab-resumen" class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <h3 style="margin:0;">Totales para Servi Food</h3>
-        <button class="btn btn-success btn-sm" onclick="exportExcel()">Descargar Excel para Servi Food (.xlsx)</button>
+        <h3 style="margin:0;">Totales semanales para Servi Food</h3>
+        <button class="btn btn-success btn-sm" onclick="exportExcel()">Descargar Excel Servi Food (.xlsx)</button>
       </div>
       <div style="overflow-x:auto;">
         <table>
@@ -270,6 +275,18 @@
           </thead>
           <tbody id="summaryTbody"></tbody>
         </table>
+      </div>
+
+      <!-- BLOQUE REPORTE MENSUAL -->
+      <div class="monthly-box">
+        <div>
+          <h3 style="margin:0; color:var(--primary); font-size:.96rem;">Reporte Mensual (Cuadre de Cobros)</h3>
+          <p style="font-size:.82rem; color:var(--muted); margin-top:2px;">Consolida todos los días hábiles del mes calendario para cruzar con Servi Food.</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="month" id="reportMonthInput" style="width:auto; padding:7px 10px; font-size:.88rem;" />
+          <button class="btn btn-primary btn-sm" id="btnExportMonthly" onclick="exportMonthlyExcel()">Descargar Reporte Mensual</button>
+        </div>
       </div>
 
       <hr style="margin:18px 0; border:none; border-top:1px solid #e2e8f0;" />
@@ -355,7 +372,6 @@
     <div id="tab-nomina" class="card hidden">
       <h3>Actualizar nómina activa</h3>
 
-      <!-- IMPORTAR DIRECTO DESDE ARCHIVO EXCEL -->
       <div class="import-box" style="margin-bottom:12px;">
         <label style="margin-bottom:4px; color:var(--primary);">Cargar archivo Excel de personal (.xlsx, .xls, .csv)</label>
         <p style="font-size:.82rem; color:var(--muted); margin-bottom:8px;">
@@ -411,6 +427,7 @@
     { key: "viernes", label: "Viernes", short: "Vie", offset: 4 }
   ];
   const MONTHS = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const MONTHS_CAP = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
   const MONTHS_SHORT = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
 
   let sb = null;
@@ -435,6 +452,17 @@
     const dt = parseLocalDate(iso);
     dt.setDate(dt.getDate() + offset);
     return dt;
+  }
+  function formatDateISO(dt) {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  function formatDateCL(dt) {
+    const d = String(dt.getDate()).padStart(2, "0");
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    return `${d}/${m}/${dt.getFullYear()}`;
   }
   function buildWeekTitle(mondayIso) {
     const mon = parseLocalDate(mondayIso);
@@ -514,17 +542,20 @@
   }
 
   function renderWorkerDropdown() {
-    const q = document.getElementById("workerSearch").value.trim().toLowerCase();
+    const q = document.getElementById("workerSearch").value.trim();
     const box = document.getElementById("workerDropdown");
-    if (!nomina.length) { box.classList.add("hidden"); return; }
+    if (!nomina.length || selectedWorker || q.length < 3) {
+      box.classList.add("hidden");
+      return;
+    }
     const orderedSet = new Set(activeOrders.map(o => o.trabajador.toLowerCase()));
-   const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const words = norm(q).split(/\s+/).filter(Boolean);
     const filtered = nomina.filter(n => {
       const full = norm(n);
       return words.every(w => full.includes(w));
     });
-    if (selectedWorker || q.length < 3) { box.classList.add("hidden"); return; }
+
     box.classList.remove("hidden");
     if (!filtered.length) {
       box.innerHTML = `<div class="search-item" style="color:var(--muted);">No encontrado. Usa el botón "Soy visita".</div>`;
@@ -858,6 +889,12 @@
     }
     sel.value = adminWeek.id;
     document.getElementById("bulkNomina").value = nomina.join("\n");
+
+    const monthInput = document.getElementById("reportMonthInput");
+    if (!monthInput.value && adminWeek) {
+      monthInput.value = adminWeek.id.slice(0, 7);
+    }
+
     await adminChangeWeek();
   }
 
@@ -1089,47 +1126,283 @@
     alert("Dispositivo desbloqueado para pruebas.");
   }
 
+  // ==================== EXPORTACIÓN SEMANAL SERVI FOOD ====================
   function exportExcel() {
     const wb = XLSX.utils.book_new();
-
     const { rows, totals } = computeSummaryRows();
+
+    // PESTAÑA 1: TOTAL SEMANAL + DESGLOSE DIARIO
     const sheet1Data = [
-      ["MINUTA SEMANAL TCI — " + adminWeek.titulo],
+      ["SOLICITUD DE ALMUERZOS SERVI FOOD — TCI"],
+      [adminWeek.titulo],
       [],
-      ["Día", "Normal", "Hipocalórico", "Pescetariano", "TOTAL A PEDIR", "No almuerza"],
-      ...rows.map(r => [r.label, r.Normal, r["Hipocalórico"], r.Pescetariano, r.totalPedir, r["No almuerzo"]]),
-      ["TOTAL SEMANAL", totals.Normal, totals["Hipocalórico"], totals.Pescetariano, totals.totalPedir, totals["No almuerzo"]]
+      ["1. RESUMEN TOTAL SEMANAL A SOLICITAR"],
+      ["Tipo de Menú", "Cantidad Total Semana"],
+      ["Normal", totals.Normal],
+      ["Hipocalórico", totals["Hipocalórico"]],
+      ["Pescetariano", totals.Pescetariano],
+      ["TOTAL ALMUERZOS SEMANA", totals.totalPedir],
+      ["No almuerza (informativo)", totals["No almuerzo"]],
+      [],
+      ["2. DESGLOSE DIARIO A SOLICITAR"],
+      ["Día", "Fecha", "Normal", "Hipocalórico", "Pescetariano", "TOTAL A PEDIR DÍA", "No almuerza"],
+      ...rows.map(r => [
+        r.label,
+        formatDateCL(addDays(adminWeek.id, r.day.offset)),
+        r.Normal,
+        r["Hipocalórico"],
+        r.Pescetariano,
+        r.totalPedir,
+        r["No almuerzo"]
+      ]),
+      ["TOTAL SEMANAL", "", totals.Normal, totals["Hipocalórico"], totals.Pescetariano, totals.totalPedir, totals["No almuerzo"]]
     ];
     const ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
-    ws1["!cols"] = [{ wch: 22 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 15 }, { wch: 14 }];
-    XLSX.utils.book_append_sheet(wb, ws1, "Resumen_Diario");
+    ws1["!cols"] = [{ wch: 26 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws1, "1_Resumen_Semanal_y_Diario");
 
-    const specials = getSpecialsList();
+    // PESTAÑA 2: DETALLE POR PERSONA (DATA COMPLETA)
+    const headers = ["Trabajador", "Tipo", ...DAYS.map(d => dayLabelWithNum(adminWeek.id, d)), "Total Almuerzos"];
     const sheet2Data = [
-      ["Día", "Tipo de Menú", "Trabajador", "Plato Asignado"],
-      ...specials.map(s => [s.dia, s.tipo, s.trabajador, s.plato])
+      ["DETALLE NOMINAL DE PEDIDOS — " + adminWeek.titulo],
+      [],
+      headers,
+      ...adminOrders.map(o => {
+        let countMeals = 0;
+        const dayCells = DAYS.map(d => {
+          if (adminWeek.minuta[d.key]?.feriado) return "Feriado";
+          const val = o.elecciones?.[d.key] || "No almuerzo";
+          if (val !== "No almuerzo") countMeals++;
+          return val;
+        });
+        return [o.trabajador, o.es_visita ? "Visita" : "Nómina", ...dayCells, countMeals];
+      })
     ];
     const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
-    ws2["!cols"] = [{ wch: 16 }, { wch: 16 }, { wch: 28 }, { wch: 42 }];
-    XLSX.utils.book_append_sheet(wb, ws2, "Especiales_ServiFood");
+    ws2["!cols"] = [{ wch: 30 }, { wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
+    XLSX.utils.book_append_sheet(wb, ws2, "2_Detalle_Por_Persona");
 
-    const headers = ["Trabajador", "Tipo", ...DAYS.map(d => dayLabelWithNum(adminWeek.id, d))];
-    const sheet3Data = [
-      headers,
-      ...adminOrders.map(o => [
-        o.trabajador,
-        o.es_visita ? "Visita" : "Nómina",
-        ...DAYS.map(d => adminWeek.minuta[d.key]?.feriado ? "Feriado" : (o.elecciones?.[d.key] || "No almuerzo"))
-      ])
+    // PESTAÑAS 3 a 7: CONTROL DIARIO AGRUPADO POR MENÚ + FIRMA
+    const menuTypes = [
+      { name: "Normal", field: "normal" },
+      { name: "Hipocalórico", field: "hipo" },
+      { name: "Pescetariano", field: "pesce" }
     ];
-    const ws3 = XLSX.utils.aoa_to_sheet(sheet3Data);
-    ws3["!cols"] = [{ wch: 28 }, { wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
-    XLSX.utils.book_append_sheet(wb, ws3, "Detalle_Nominal");
+
+    DAYS.forEach(d => {
+      const dm = adminWeek.minuta[d.key];
+      const dt = addDays(adminWeek.id, d.offset);
+      const sheetName = `${d.short}_${dt.getDate()}`;
+
+      if (!dm || dm.feriado) {
+        const wsFer = XLSX.utils.aoa_to_sheet([
+          [`CONTROL DE ENTREGA — ${dayLabelWithNum(adminWeek.id, d)} (${formatDateCL(dt)})`],
+          ["DÍA FERIADO / SIN SERVICIO DE ALMUERZO"]
+        ]);
+        XLSX.utils.book_append_sheet(wb, wsFer, sheetName);
+        return;
+      }
+
+      const dayRows = [
+        [`CONTROL DE ENTREGA DE ALMUERZOS — ${dayLabelWithNum(adminWeek.id, d)} (${formatDateCL(dt)})`],
+        [`Ensalada: ${dm.ensalada || "-"}   |   Postre: ${dm.postre || "-"}`],
+        [],
+        ["N°", "Menú Pedido", "Trabajador", "Tipo", "Plato Asignado", "Firma / Recepción"]
+      ];
+
+      let counter = 1;
+      menuTypes.forEach(mt => {
+        const group = adminOrders
+          .filter(o => o.elecciones?.[d.key] === mt.name)
+          .sort((a, b) => a.trabajador.localeCompare(b.trabajador));
+
+        if (group.length) {
+          group.forEach(o => {
+            dayRows.push([
+              counter++,
+              mt.name,
+              o.trabajador,
+              o.es_visita ? "Visita" : "Nómina",
+              dm[mt.field] || "-",
+              ""
+            ]);
+          });
+          dayRows.push(["", `Subtotal ${mt.name}: ${group.length}`, "", "", "", ""]);
+          dayRows.push([]);
+        }
+      });
+
+      const totalDay = counter - 1;
+      dayRows.push(["", `TOTAL ALMUERZOS A ENTREGAR DÍA: ${totalDay}`, "", "", "", ""]);
+
+      const wsDay = XLSX.utils.aoa_to_sheet(dayRows);
+      wsDay["!cols"] = [{ wch: 5 }, { wch: 16 }, { wch: 30 }, { wch: 10 }, { wch: 40 }, { wch: 24 }];
+      XLSX.utils.book_append_sheet(wb, wsDay, sheetName);
+    });
 
     const mon = parseLocalDate(adminWeek.id);
     const fri = addDays(adminWeek.id, 4);
     const fname = `Pedidos_TCI_${mon.getDate()}_al_${fri.getDate()}_${MONTHS_SHORT[fri.getMonth()]}_${fri.getFullYear()}.xlsx`;
     XLSX.writeFile(wb, fname);
+  }
+
+  // ==================== EXPORTACIÓN REPORTE MENSUAL (CUADRE DE COBROS) ====================
+  async function exportMonthlyExcel() {
+    const monthVal = document.getElementById("reportMonthInput").value;
+    if (!monthVal) { alert("Selecciona el mes y año primero."); return; }
+
+    const [yearStr, monthStr] = monthVal.split("-");
+    const targetYear = Number(yearStr);
+    const targetMonthIdx = Number(monthStr) - 1;
+    const monthLabel = `${MONTHS_CAP[targetMonthIdx]} ${targetYear}`;
+
+    const btn = document.getElementById("btnExportMonthly");
+    btn.disabled = true;
+    btn.textContent = "Generando...";
+
+    try {
+      // Buscar semanas que tengan al menos un día hábil dentro del mes elegido
+      const matchingWeeks = allWeeks.filter(w =>
+        DAYS.some(d => {
+          const dt = addDays(w.id, d.offset);
+          return dt.getFullYear() === targetYear && dt.getMonth() === targetMonthIdx;
+        })
+      ).sort((a, b) => a.id.localeCompare(b.id));
+
+      if (!matchingWeeks.length) {
+        alert(`No hay semanas registradas en ${monthLabel}.`);
+        return;
+      }
+
+      const weekIds = matchingWeeks.map(w => w.id);
+      const { data: monthOrders, error } = await sb
+        .from("pedidos")
+        .select("*")
+        .in("semana_id", weekIds);
+
+      if (error) throw new Error(error.message);
+      const ordersList = monthOrders || [];
+
+      const ordersByWeek = {};
+      weekIds.forEach(id => { ordersByWeek[id] = []; });
+      ordersList.forEach(o => {
+        if (ordersByWeek[o.semana_id]) ordersByWeek[o.semana_id].push(o);
+      });
+
+      const monthlyTotals = { Normal: 0, "Hipocalórico": 0, Pescetariano: 0, totalCobrar: 0, "No almuerzo": 0 };
+      const dailyCalendarRows = [];
+      const personMap = {}; // trabajador -> { tipo, Normal, Hipocalórico, Pescetariano, No almuerzo, total }
+
+      matchingWeeks.forEach(w => {
+        const wOrders = ordersByWeek[w.id] || [];
+        DAYS.forEach(d => {
+          const dt = addDays(w.id, d.offset);
+          if (dt.getFullYear() !== targetYear || dt.getMonth() !== targetMonthIdx) return;
+
+          const feriado = w.minuta?.[d.key]?.feriado;
+          const c = { Normal: 0, "Hipocalórico": 0, Pescetariano: 0, "No almuerzo": 0 };
+
+          if (!feriado) {
+            wOrders.forEach(o => {
+              const val = o.elecciones?.[d.key] || "No almuerzo";
+              if (c[val] !== undefined) c[val]++;
+
+              const pKey = o.trabajador.trim().toLowerCase();
+              if (!personMap[pKey]) {
+                personMap[pKey] = {
+                  trabajador: o.trabajador.trim(),
+                  tipo: o.es_visita ? "Visita" : "Nómina",
+                  Normal: 0,
+                  "Hipocalórico": 0,
+                  Pescetariano: 0,
+                  "No almuerzo": 0,
+                  total: 0
+                };
+              }
+              if (personMap[pKey][val] !== undefined) personMap[pKey][val]++;
+              if (val !== "No almuerzo") personMap[pKey].total++;
+            });
+          }
+
+          const totalDia = c.Normal + c["Hipocalórico"] + c.Pescetariano;
+          monthlyTotals.Normal += c.Normal;
+          monthlyTotals["Hipocalórico"] += c["Hipocalórico"];
+          monthlyTotals.Pescetariano += c.Pescetariano;
+          monthlyTotals.totalCobrar += totalDia;
+          monthlyTotals["No almuerzo"] += c["No almuerzo"];
+
+          dailyCalendarRows.push([
+            formatDateCL(dt),
+            dayLabelWithNum(w.id, d) + (feriado ? " (Feriado)" : ""),
+            w.titulo,
+            c.Normal,
+            c["Hipocalórico"],
+            c.Pescetariano,
+            totalDia,
+            c["No almuerzo"]
+          ]);
+        });
+      });
+
+      const wb = XLSX.utils.book_new();
+
+      // PESTAÑA 1: CUADRE MENSUAL PARA FACTURA SERVI FOOD
+      const sheet1Data = [
+        [`REPORTE MENSUAL DE ALMUERZOS TCI — ${monthLabel.toUpperCase()}`],
+        [`Semanas incluidas: ${matchingWeeks.length}   |   Días hábiles en el mes: ${dailyCalendarRows.length}`],
+        [],
+        ["Tipo de Menú", "Cantidad Total Mes"],
+        ["Normal", monthlyTotals.Normal],
+        ["Hipocalórico", monthlyTotals["Hipocalórico"]],
+        ["Pescetariano", monthlyTotals.Pescetariano],
+        ["TOTAL ALMUERZOS A COBRAR MES", monthlyTotals.totalCobrar],
+        ["No almuerza (no cobrable)", monthlyTotals["No almuerzo"]]
+      ];
+      const ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
+      ws1["!cols"] = [{ wch: 32 }, { wch: 22 }];
+      XLSX.utils.book_append_sheet(wb, ws1, "1_Cuadre_Mensual");
+
+      // PESTAÑA 2: DETALLE CALENDARIO DÍA POR DÍA DEL MES
+      const sheet2Data = [
+        [`DETALLE DIARIO CALENDARIO — ${monthLabel.toUpperCase()}`],
+        [],
+        ["Fecha", "Día", "Semana", "Normal", "Hipocalórico", "Pescetariano", "TOTAL COBRAR DÍA", "No almuerza"],
+        ...dailyCalendarRows,
+        ["TOTAL MES", "", "", monthlyTotals.Normal, monthlyTotals["Hipocalórico"], monthlyTotals.Pescetariano, monthlyTotals.totalCobrar, monthlyTotals["No almuerzo"]]
+      ];
+      const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
+      ws2["!cols"] = [{ wch: 13 }, { wch: 20 }, { wch: 34 }, { wch: 11 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, ws2, "2_Detalle_Por_Dia");
+
+      // PESTAÑA 3: CONSUMO MENSUAL POR TRABAJADOR
+      const personRows = Object.values(personMap).sort((a, b) => a.trabajador.localeCompare(b.trabajador));
+      const sheet3Data = [
+        [`CONSUMO MENSUAL POR TRABAJADOR — ${monthLabel.toUpperCase()}`],
+        [],
+        ["Trabajador", "Tipo", "Normal", "Hipocalórico", "Pescetariano", "TOTAL CONSUMIDOS MES", "No almuerza"],
+        ...personRows.map(p => [
+          p.trabajador,
+          p.tipo,
+          p.Normal,
+          p["Hipocalórico"],
+          p.Pescetariano,
+          p.total,
+          p["No almuerzo"]
+        ]),
+        ["TOTAL GENERAL", "", monthlyTotals.Normal, monthlyTotals["Hipocalórico"], monthlyTotals.Pescetariano, monthlyTotals.totalCobrar, monthlyTotals["No almuerzo"]]
+      ];
+      const ws3 = XLSX.utils.aoa_to_sheet(sheet3Data);
+      ws3["!cols"] = [{ wch: 30 }, { wch: 10 }, { wch: 11 }, { wch: 14 }, { wch: 14 }, { wch: 22 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, ws3, "3_Consumo_Por_Persona");
+
+      const fname = `Reporte_Mensual_TCI_${MONTHS_CAP[targetMonthIdx]}_${targetYear}.xlsx`;
+      XLSX.writeFile(wb, fname);
+    } catch (err) {
+      alert("Error generando reporte mensual: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Descargar Reporte Mensual";
+    }
   }
 </script>
 </body>
