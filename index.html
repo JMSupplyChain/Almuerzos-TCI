@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Almuerzos TCI" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <style>
     :root {
       --primary: #1e3a8a;
@@ -452,12 +452,6 @@
     const dt = parseLocalDate(iso);
     dt.setDate(dt.getDate() + offset);
     return dt;
-  }
-  function formatDateISO(dt) {
-    const y = dt.getFullYear();
-    const m = String(dt.getMonth() + 1).padStart(2, "0");
-    const d = String(dt.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
   }
   function formatDateCL(dt) {
     const d = String(dt.getDate()).padStart(2, "0");
@@ -992,6 +986,7 @@
           list.push({
             dayKey: d.key,
             dia: dayLabelWithNum(adminWeek.id, d),
+            fecha: formatDateCL(addDays(adminWeek.id, d.offset)),
             tipo,
             trabajador: o.trabajador + (o.es_visita ? " (Visita)" : ""),
             plato: tipo === "Hipocalórico" ? (dm.hipo || "-") : (dm.pesce || "-")
@@ -1126,26 +1121,158 @@
     alert("Dispositivo desbloqueado para pruebas.");
   }
 
-  // ==================== EXPORTACIÓN SEMANAL SERVI FOOD ====================
+  // ==================== ESTILOS CORPORATIVOS EXCEL ====================
+  const XL_BORDER = {
+    top: { style: "thin", color: { rgb: "CBD5E1" } },
+    bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+    left: { style: "thin", color: { rgb: "CBD5E1" } },
+    right: { style: "thin", color: { rgb: "CBD5E1" } }
+  };
+  const XL_BORDER_MED = {
+    top: { style: "medium", color: { rgb: "1E3A8A" } },
+    bottom: { style: "medium", color: { rgb: "1E3A8A" } },
+    left: { style: "thin", color: { rgb: "CBD5E1" } },
+    right: { style: "thin", color: { rgb: "CBD5E1" } }
+  };
+
+  const XL = {
+    banner: {
+      font: { name: "Calibri", sz: 14, bold: true, color: { rgb: "FFFFFF" } },
+      fill: { patternType: "solid", fgColor: { rgb: "1E3A8A" } },
+      alignment: { horizontal: "left", vertical: "center" }
+    },
+    subBanner: {
+      font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "1E3A8A" } },
+      fill: { patternType: "solid", fgColor: { rgb: "DBEAFE" } },
+      alignment: { horizontal: "left", vertical: "center" }
+    },
+    secHipo: {
+      font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "FFFFFF" } },
+      fill: { patternType: "solid", fgColor: { rgb: "15803D" } },
+      alignment: { horizontal: "left", vertical: "center" }
+    },
+    secPesce: {
+      font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "FFFFFF" } },
+      fill: { patternType: "solid", fgColor: { rgb: "EA580C" } },
+      alignment: { horizontal: "left", vertical: "center" }
+    },
+    th: {
+      font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "FFFFFF" } },
+      fill: { patternType: "solid", fgColor: { rgb: "2563EB" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: XL_BORDER
+    },
+    td: {
+      font: { name: "Calibri", sz: 11, color: { rgb: "0F172A" } },
+      fill: { patternType: "solid", fgColor: { rgb: "FFFFFF" } },
+      alignment: { horizontal: "left", vertical: "center" },
+      border: XL_BORDER
+    },
+    tdZebra: {
+      font: { name: "Calibri", sz: 11, color: { rgb: "0F172A" } },
+      fill: { patternType: "solid", fgColor: { rgb: "F8FAFC" } },
+      alignment: { horizontal: "left", vertical: "center" },
+      border: XL_BORDER
+    },
+    tdCenter: {
+      font: { name: "Calibri", sz: 11, color: { rgb: "0F172A" } },
+      fill: { patternType: "solid", fgColor: { rgb: "FFFFFF" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: XL_BORDER
+    },
+    tdCenterZebra: {
+      font: { name: "Calibri", sz: 11, color: { rgb: "0F172A" } },
+      fill: { patternType: "solid", fgColor: { rgb: "F8FAFC" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: XL_BORDER
+    },
+    totalRow: {
+      font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "1E3A8A" } },
+      fill: { patternType: "solid", fgColor: { rgb: "DBEAFE" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: XL_BORDER_MED
+    },
+    totalRowLeft: {
+      font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "1E3A8A" } },
+      fill: { patternType: "solid", fgColor: { rgb: "DBEAFE" } },
+      alignment: { horizontal: "left", vertical: "center" },
+      border: XL_BORDER_MED
+    },
+    mutedRow: {
+      font: { name: "Calibri", sz: 10, italic: true, color: { rgb: "64748B" } },
+      fill: { patternType: "solid", fgColor: { rgb: "F1F5F9" } },
+      alignment: { horizontal: "left", vertical: "center" },
+      border: XL_BORDER
+    },
+    mutedRowCenter: {
+      font: { name: "Calibri", sz: 10, italic: true, color: { rgb: "64748B" } },
+      fill: { patternType: "solid", fgColor: { rgb: "F1F5F9" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: XL_BORDER
+    },
+    badgeNormal: {
+      font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "1E40AF" } },
+      fill: { patternType: "solid", fgColor: { rgb: "EFF6FF" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: XL_BORDER
+    },
+    badgeHipo: {
+      font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "166534" } },
+      fill: { patternType: "solid", fgColor: { rgb: "DCFCE7" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: XL_BORDER
+    },
+    badgePesce: {
+      font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "9A3412" } },
+      fill: { patternType: "solid", fgColor: { rgb: "FFEDD5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: XL_BORDER
+    },
+    badgeNo: {
+      font: { name: "Calibri", sz: 10, color: { rgb: "64748B" } },
+      fill: { patternType: "solid", fgColor: { rgb: "F1F5F9" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: XL_BORDER
+    }
+  };
+
+  function setStyle(ws, r, c, style) {
+    const ref = XLSX.utils.encode_cell({ r, c });
+    if (!ws[ref]) ws[ref] = { t: "s", v: "" };
+    ws[ref].s = style;
+  }
+  function styleRowRange(ws, r, cStart, cEnd, style) {
+    for (let c = cStart; c <= cEnd; c++) setStyle(ws, r, c, style);
+  }
+  function menuBadgeStyle(val) {
+    if (val === "Normal") return XL.badgeNormal;
+    if (val === "Hipocalórico") return XL.badgeHipo;
+    if (val === "Pescetariano") return XL.badgePesce;
+    return XL.badgeNo;
+  }
+
+  // ==================== EXPORTACIÓN SEMANAL SERVI FOOD (CON DISEÑO) ====================
   function exportExcel() {
     const wb = XLSX.utils.book_new();
     const { rows, totals } = computeSummaryRows();
 
-    // PESTAÑA 1: TOTAL SEMANAL + DESGLOSE DIARIO
-    const sheet1Data = [
-      ["SOLICITUD DE ALMUERZOS SERVI FOOD — TCI"],
-      [adminWeek.titulo],
+    // ---------------------------------------------------------
+    // PESTAÑA 1: RESUMEN SEMANAL + DESGLOSE DIARIO
+    // ---------------------------------------------------------
+    const s1 = [
+      ["SOLICITUD DE ALMUERZOS SERVI FOOD — TCI", "", "", "", "", "", ""],
+      [adminWeek.titulo, "", "", "", "", "", ""],
       [],
-      ["1. RESUMEN TOTAL SEMANAL A SOLICITAR"],
-      ["Tipo de Menú", "Cantidad Total Semana"],
+      ["1. TOTAL SEMANAL A SOLICITAR", "", "", "", "", "", ""],
+      ["Tipo de Menú", "Cantidad Semana", "", "", "", "", ""],
       ["Normal", totals.Normal],
       ["Hipocalórico", totals["Hipocalórico"]],
       ["Pescetariano", totals.Pescetariano],
       ["TOTAL ALMUERZOS SEMANA", totals.totalPedir],
       ["No almuerza (informativo)", totals["No almuerzo"]],
       [],
-      ["2. DESGLOSE DIARIO A SOLICITAR"],
-      ["Día", "Fecha", "Normal", "Hipocalórico", "Pescetariano", "TOTAL A PEDIR DÍA", "No almuerza"],
+      ["2. DESGLOSE POR DÍA A SOLICITAR", "", "", "", "", "", ""],
+      ["Día", "Fecha", "Normal", "Hipocalórico", "Pescetariano", "TOTAL DÍA", "No almuerza"],
       ...rows.map(r => [
         r.label,
         formatDateCL(addDays(adminWeek.id, r.day.offset)),
@@ -1157,38 +1284,134 @@
       ]),
       ["TOTAL SEMANAL", "", totals.Normal, totals["Hipocalórico"], totals.Pescetariano, totals.totalPedir, totals["No almuerzo"]]
     ];
-    const ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
-    ws1["!cols"] = [{ wch: 26 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 14 }];
-    XLSX.utils.book_append_sheet(wb, ws1, "1_Resumen_Semanal_y_Diario");
-
-    // PESTAÑA 2: DETALLE POR PERSONA (DATA COMPLETA)
-    const headers = ["Trabajador", "Tipo", ...DAYS.map(d => dayLabelWithNum(adminWeek.id, d)), "Total Almuerzos"];
-    const sheet2Data = [
-      ["DETALLE NOMINAL DE PEDIDOS — " + adminWeek.titulo],
-      [],
-      headers,
-      ...adminOrders.map(o => {
-        let countMeals = 0;
-        const dayCells = DAYS.map(d => {
-          if (adminWeek.minuta[d.key]?.feriado) return "Feriado";
-          const val = o.elecciones?.[d.key] || "No almuerzo";
-          if (val !== "No almuerzo") countMeals++;
-          return val;
-        });
-        return [o.trabajador, o.es_visita ? "Visita" : "Nómina", ...dayCells, countMeals];
-      })
+    const ws1 = XLSX.utils.aoa_to_sheet(s1);
+    ws1["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } },
+      { s: { r: 3, c: 0 }, e: { r: 3, c: 1 } },
+      { s: { r: 11, c: 0 }, e: { r: 11, c: 6 } }
     ];
-    const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
-    ws2["!cols"] = [{ wch: 30 }, { wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
-    XLSX.utils.book_append_sheet(wb, ws2, "2_Detalle_Por_Persona");
+    ws1["!cols"] = [{ wch: 28 }, { wch: 18 }, { wch: 13 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 14 }];
+    ws1["!rows"] = [{ hpt: 28 }, { hpt: 22 }, { hpt: 10 }, { hpt: 22 }, { hpt: 22 }];
 
-    // PESTAÑAS 3 a 7: CONTROL DIARIO AGRUPADO POR MENÚ + FIRMA
-    const menuTypes = [
-      { name: "Normal", field: "normal" },
-      { name: "Hipocalórico", field: "hipo" },
-      { name: "Pescetariano", field: "pesce" }
+    styleRowRange(ws1, 0, 0, 6, XL.banner);
+    styleRowRange(ws1, 1, 0, 6, XL.subBanner);
+    styleRowRange(ws1, 3, 0, 1, XL.subBanner);
+    styleRowRange(ws1, 4, 0, 1, XL.th);
+
+    setStyle(ws1, 5, 0, XL.badgeNormal); setStyle(ws1, 5, 1, XL.tdCenter);
+    setStyle(ws1, 6, 0, XL.badgeHipo);   setStyle(ws1, 6, 1, XL.tdCenter);
+    setStyle(ws1, 7, 0, XL.badgePesce);  setStyle(ws1, 7, 1, XL.tdCenter);
+    setStyle(ws1, 8, 0, XL.totalRowLeft); setStyle(ws1, 8, 1, XL.totalRow);
+    setStyle(ws1, 9, 0, XL.mutedRow);    setStyle(ws1, 9, 1, XL.mutedRowCenter);
+
+    styleRowRange(ws1, 11, 0, 6, XL.subBanner);
+    styleRowRange(ws1, 12, 0, 6, XL.th);
+    for (let i = 0; i < rows.length; i++) {
+      const rIdx = 13 + i;
+      const z = i % 2 === 1;
+      setStyle(ws1, rIdx, 0, z ? XL.tdZebra : XL.td);
+      setStyle(ws1, rIdx, 1, z ? XL.tdCenterZebra : XL.tdCenter);
+      setStyle(ws1, rIdx, 2, XL.badgeNormal);
+      setStyle(ws1, rIdx, 3, XL.badgeHipo);
+      setStyle(ws1, rIdx, 4, XL.badgePesce);
+      setStyle(ws1, rIdx, 5, XL.totalRow);
+      setStyle(ws1, rIdx, 6, XL.mutedRowCenter);
+    }
+    const totR1 = 13 + rows.length;
+    setStyle(ws1, totR1, 0, XL.totalRowLeft);
+    styleRowRange(ws1, totR1, 1, 6, XL.totalRow);
+    XLSX.utils.book_append_sheet(wb, ws1, "1_Resumen");
+
+    // ---------------------------------------------------------
+    // PESTAÑA 2: ESPECIALES SEPARADOS (SOLO HIPO Y PESCETARIANO)
+    // ---------------------------------------------------------
+    const specials = getSpecialsList();
+    const hipos = specials.filter(x => x.tipo === "Hipocalórico");
+    const pesces = specials.filter(x => x.tipo === "Pescetariano");
+
+    const s2 = [
+      ["DETALLE DE MENÚS ESPECIALES (HIPOCALÓRICO Y PESCETARIANO)", "", "", ""],
+      [adminWeek.titulo, "", "", ""],
+      []
     ];
+    const s2Merges = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } }
+    ];
+    const s2Styles = [];
 
+    // Bloque Hipocalórico
+    const hipoTitleRow = s2.length;
+    s2.push([`MENÚ HIPOCALÓRICO (${hipos.length} pedidos en la semana)`, "", "", ""]);
+    s2Merges.push({ s: { r: hipoTitleRow, c: 0 }, e: { r: hipoTitleRow, c: 3 } });
+    s2Styles.push({ type: "secHipo", r: hipoTitleRow });
+
+    const hipoHeaderRow = s2.length;
+    s2.push(["Día", "Fecha", "Trabajador", "Menú"]);
+    s2Styles.push({ type: "th", r: hipoHeaderRow });
+
+    if (hipos.length) {
+      hipos.forEach((x, idx) => {
+        const r = s2.length;
+        s2.push([x.dia, x.fecha, x.trabajador, x.tipo]);
+        s2Styles.push({ type: "data", r, zebra: idx % 2 === 1, badge: "Hipocalórico" });
+      });
+    } else {
+      const r = s2.length;
+      s2.push(["Sin pedidos Hipocalóricos registrados esta semana", "", "", ""]);
+      s2Merges.push({ s: { r, c: 0 }, e: { r, c: 3 } });
+      s2Styles.push({ type: "muted", r });
+    }
+
+    s2.push([]);
+
+    // Bloque Pescetariano
+    const pesceTitleRow = s2.length;
+    s2.push([`MENÚ PESCETARIANO (${pesces.length} pedidos en la semana)`, "", "", ""]);
+    s2Merges.push({ s: { r: pesceTitleRow, c: 0 }, e: { r: pesceTitleRow, c: 3 } });
+    s2Styles.push({ type: "secPesce", r: pesceTitleRow });
+
+    const pesceHeaderRow = s2.length;
+    s2.push(["Día", "Fecha", "Trabajador", "Menú"]);
+    s2Styles.push({ type: "th", r: pesceHeaderRow });
+
+    if (pesces.length) {
+      pesces.forEach((x, idx) => {
+        const r = s2.length;
+        s2.push([x.dia, x.fecha, x.trabajador, x.tipo]);
+        s2Styles.push({ type: "data", r, zebra: idx % 2 === 1, badge: "Pescetariano" });
+      });
+    } else {
+      const r = s2.length;
+      s2.push(["Sin pedidos Pescetarianos registrados esta semana", "", "", ""]);
+      s2Merges.push({ s: { r, c: 0 }, e: { r, c: 3 } });
+      s2Styles.push({ type: "muted", r });
+    }
+
+    const ws2 = XLSX.utils.aoa_to_sheet(s2);
+    ws2["!merges"] = s2Merges;
+    ws2["!cols"] = [{ wch: 16 }, { wch: 14 }, { wch: 36 }, { wch: 18 }];
+    ws2["!rows"] = [{ hpt: 28 }, { hpt: 22 }];
+    styleRowRange(ws2, 0, 0, 3, XL.banner);
+    styleRowRange(ws2, 1, 0, 3, XL.subBanner);
+    s2Styles.forEach(item => {
+      if (item.type === "secHipo") styleRowRange(ws2, item.r, 0, 3, XL.secHipo);
+      else if (item.type === "secPesce") styleRowRange(ws2, item.r, 0, 3, XL.secPesce);
+      else if (item.type === "th") styleRowRange(ws2, item.r, 0, 3, XL.th);
+      else if (item.type === "muted") styleRowRange(ws2, item.r, 0, 3, XL.mutedRow);
+      else if (item.type === "data") {
+        setStyle(ws2, item.r, 0, item.zebra ? XL.tdZebra : XL.td);
+        setStyle(ws2, item.r, 1, item.zebra ? XL.tdCenterZebra : XL.tdCenter);
+        setStyle(ws2, item.r, 2, item.zebra ? XL.tdZebra : XL.td);
+        setStyle(ws2, item.r, 3, menuBadgeStyle(item.badge));
+      }
+    });
+    XLSX.utils.book_append_sheet(wb, ws2, "2_Especiales_Hipo_Pesce");
+
+    // ---------------------------------------------------------
+    // PESTAÑAS 3 a 7: LISTADO DIARIO IMPRIMIBLE (N° | NOMBRE | MENÚ | FIRMA)
+    // ---------------------------------------------------------
     DAYS.forEach(d => {
       const dm = adminWeek.minuta[d.key];
       const dt = addDays(adminWeek.id, d.offset);
@@ -1196,49 +1419,116 @@
 
       if (!dm || dm.feriado) {
         const wsFer = XLSX.utils.aoa_to_sheet([
-          [`CONTROL DE ENTREGA — ${dayLabelWithNum(adminWeek.id, d)} (${formatDateCL(dt)})`],
-          ["DÍA FERIADO / SIN SERVICIO DE ALMUERZO"]
+          [`CONTROL DE ENTREGA DE ALMUERZOS — ${dayLabelWithNum(adminWeek.id, d)} (${formatDateCL(dt)})`, "", "", ""],
+          ["DÍA FERIADO / SIN SERVICIO DE ALMUERZO", "", "", ""]
         ]);
+        wsFer["!merges"] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+          { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } }
+        ];
+        wsFer["!cols"] = [{ wch: 6 }, { wch: 38 }, { wch: 16 }, { wch: 24 }];
+        styleRowRange(wsFer, 0, 0, 3, XL.banner);
+        styleRowRange(wsFer, 1, 0, 3, XL.mutedRow);
         XLSX.utils.book_append_sheet(wb, wsFer, sheetName);
         return;
       }
 
+      // Todos los que almuerzan ese día, ordenados alfabéticamente por nombre
+      const dayDiners = adminOrders
+        .filter(o => {
+          const val = o.elecciones?.[d.key];
+          return val && val !== "No almuerzo";
+        })
+        .sort((a, b) => a.trabajador.localeCompare(b.trabajador, "es"));
+
       const dayRows = [
-        [`CONTROL DE ENTREGA DE ALMUERZOS — ${dayLabelWithNum(adminWeek.id, d)} (${formatDateCL(dt)})`],
-        [`Ensalada: ${dm.ensalada || "-"}   |   Postre: ${dm.postre || "-"}`],
-        [],
-        ["N°", "Menú Pedido", "Trabajador", "Tipo", "Plato Asignado", "Firma / Recepción"]
+        [`CONTROL DE ENTREGA — ${dayLabelWithNum(adminWeek.id, d).toUpperCase()} (${formatDateCL(dt)})`, "", "", ""],
+        ["N°", "Nombre", "Menú", "Firma"]
       ];
 
-      let counter = 1;
-      menuTypes.forEach(mt => {
-        const group = adminOrders
-          .filter(o => o.elecciones?.[d.key] === mt.name)
-          .sort((a, b) => a.trabajador.localeCompare(b.trabajador));
-
-        if (group.length) {
-          group.forEach(o => {
-            dayRows.push([
-              counter++,
-              mt.name,
-              o.trabajador,
-              o.es_visita ? "Visita" : "Nómina",
-              dm[mt.field] || "-",
-              ""
-            ]);
-          });
-          dayRows.push(["", `Subtotal ${mt.name}: ${group.length}`, "", "", "", ""]);
-          dayRows.push([]);
-        }
+      dayDiners.forEach((o, idx) => {
+        dayRows.push([
+          idx + 1,
+          o.trabajador + (o.es_visita ? " (Visita)" : ""),
+          o.elecciones[d.key],
+          ""
+        ]);
       });
 
-      const totalDay = counter - 1;
-      dayRows.push(["", `TOTAL ALMUERZOS A ENTREGAR DÍA: ${totalDay}`, "", "", "", ""]);
+      const totalRowIdx = dayRows.length;
+      dayRows.push(["", `TOTAL ALMUERZOS A ENTREGAR: ${dayDiners.length}`, "", ""]);
 
       const wsDay = XLSX.utils.aoa_to_sheet(dayRows);
-      wsDay["!cols"] = [{ wch: 5 }, { wch: 16 }, { wch: 30 }, { wch: 10 }, { wch: 40 }, { wch: 24 }];
+      wsDay["!merges"] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+        { s: { r: totalRowIdx, c: 1 }, e: { r: totalRowIdx, c: 3 } }
+      ];
+      wsDay["!cols"] = [{ wch: 6 }, { wch: 40 }, { wch: 16 }, { wch: 26 }];
+
+      // Alturas de fila generosas para firmar cómodamente con lápiz
+      const rowHeights = [{ hpt: 28 }, { hpt: 24 }];
+      for (let i = 0; i < dayDiners.length; i++) rowHeights.push({ hpt: 24 });
+      rowHeights.push({ hpt: 24 });
+      wsDay["!rows"] = rowHeights;
+
+      styleRowRange(wsDay, 0, 0, 3, XL.banner);
+      styleRowRange(wsDay, 1, 0, 3, XL.th);
+
+      dayDiners.forEach((o, idx) => {
+        const r = 2 + idx;
+        const z = idx % 2 === 1;
+        setStyle(wsDay, r, 0, z ? XL.tdCenterZebra : XL.tdCenter);
+        setStyle(wsDay, r, 1, z ? XL.tdZebra : XL.td);
+        setStyle(wsDay, r, 2, menuBadgeStyle(o.elecciones[d.key]));
+        setStyle(wsDay, r, 3, z ? XL.tdZebra : XL.td);
+      });
+
+      setStyle(wsDay, totalRowIdx, 0, XL.totalRow);
+      styleRowRange(wsDay, totalRowIdx, 1, 3, XL.totalRowLeft);
+
       XLSX.utils.book_append_sheet(wb, wsDay, sheetName);
     });
+
+    // ---------------------------------------------------------
+    // ÚLTIMA PESTAÑA: BASE DE DATOS SEMANAL POR PERSONA
+    // ---------------------------------------------------------
+    const dbHeaders = ["N°", "Trabajador", "Tipo", ...DAYS.map(d => dayLabelWithNum(adminWeek.id, d)), "Total Almuerzos"];
+    const sortedOrders = [...adminOrders].sort((a, b) => a.trabajador.localeCompare(b.trabajador, "es"));
+    const sDb = [
+      ["BASE DE DATOS SEMANAL — " + adminWeek.titulo, "", "", "", "", "", "", "", ""],
+      dbHeaders,
+      ...sortedOrders.map((o, idx) => {
+        let countMeals = 0;
+        const dayCells = DAYS.map(d => {
+          if (adminWeek.minuta[d.key]?.feriado) return "Feriado";
+          const val = o.elecciones?.[d.key] || "No almuerzo";
+          if (val !== "No almuerzo") countMeals++;
+          return val;
+        });
+        return [idx + 1, o.trabajador, o.es_visita ? "Visita" : "Nómina", ...dayCells, countMeals];
+      })
+    ];
+    const wsDb = XLSX.utils.aoa_to_sheet(sDb);
+    wsDb["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
+    wsDb["!cols"] = [{ wch: 5 }, { wch: 34 }, { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 16 }];
+    wsDb["!rows"] = [{ hpt: 28 }, { hpt: 24 }];
+
+    styleRowRange(wsDb, 0, 0, 8, XL.banner);
+    styleRowRange(wsDb, 1, 0, 8, XL.th);
+
+    sortedOrders.forEach((o, idx) => {
+      const r = 2 + idx;
+      const z = idx % 2 === 1;
+      setStyle(wsDb, r, 0, z ? XL.tdCenterZebra : XL.tdCenter);
+      setStyle(wsDb, r, 1, z ? XL.tdZebra : XL.td);
+      setStyle(wsDb, r, 2, z ? XL.tdCenterZebra : XL.tdCenter);
+      DAYS.forEach((d, dIdx) => {
+        const val = adminWeek.minuta[d.key]?.feriado ? "Feriado" : (o.elecciones?.[d.key] || "No almuerzo");
+        setStyle(wsDb, r, 3 + dIdx, menuBadgeStyle(val));
+      });
+      setStyle(wsDb, r, 8, XL.totalRow);
+    });
+    XLSX.utils.book_append_sheet(wb, wsDb, "Base_Datos_Semana");
 
     const mon = parseLocalDate(adminWeek.id);
     const fri = addDays(adminWeek.id, 4);
@@ -1246,7 +1536,7 @@
     XLSX.writeFile(wb, fname);
   }
 
-  // ==================== EXPORTACIÓN REPORTE MENSUAL (CUADRE DE COBROS) ====================
+  // ==================== EXPORTACIÓN REPORTE MENSUAL (CON DISEÑO) ====================
   async function exportMonthlyExcel() {
     const monthVal = document.getElementById("reportMonthInput").value;
     if (!monthVal) { alert("Selecciona el mes y año primero."); return; }
@@ -1261,7 +1551,6 @@
     btn.textContent = "Generando...";
 
     try {
-      // Buscar semanas que tengan al menos un día hábil dentro del mes elegido
       const matchingWeeks = allWeeks.filter(w =>
         DAYS.some(d => {
           const dt = addDays(w.id, d.offset);
@@ -1291,7 +1580,7 @@
 
       const monthlyTotals = { Normal: 0, "Hipocalórico": 0, Pescetariano: 0, totalCobrar: 0, "No almuerzo": 0 };
       const dailyCalendarRows = [];
-      const personMap = {}; // trabajador -> { tipo, Normal, Hipocalórico, Pescetariano, No almuerzo, total }
+      const personMap = {};
 
       matchingWeeks.forEach(w => {
         const wOrders = ordersByWeek[w.id] || [];
@@ -1346,10 +1635,10 @@
 
       const wb = XLSX.utils.book_new();
 
-      // PESTAÑA 1: CUADRE MENSUAL PARA FACTURA SERVI FOOD
-      const sheet1Data = [
-        [`REPORTE MENSUAL DE ALMUERZOS TCI — ${monthLabel.toUpperCase()}`],
-        [`Semanas incluidas: ${matchingWeeks.length}   |   Días hábiles en el mes: ${dailyCalendarRows.length}`],
+      // PESTAÑA 1: CUADRE MENSUAL
+      const m1 = [
+        [`REPORTE MENSUAL DE ALMUERZOS TCI — ${monthLabel.toUpperCase()}`, ""],
+        [`Semanas incluidas: ${matchingWeeks.length}   |   Días hábiles en el mes: ${dailyCalendarRows.length}`, ""],
         [],
         ["Tipo de Menú", "Cantidad Total Mes"],
         ["Normal", monthlyTotals.Normal],
@@ -1358,28 +1647,58 @@
         ["TOTAL ALMUERZOS A COBRAR MES", monthlyTotals.totalCobrar],
         ["No almuerza (no cobrable)", monthlyTotals["No almuerzo"]]
       ];
-      const ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
-      ws1["!cols"] = [{ wch: 32 }, { wch: 22 }];
+      const ws1 = XLSX.utils.aoa_to_sheet(m1);
+      ws1["!merges"] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } }
+      ];
+      ws1["!cols"] = [{ wch: 36 }, { wch: 24 }];
+      ws1["!rows"] = [{ hpt: 28 }, { hpt: 22 }, { hpt: 10 }, { hpt: 22 }];
+      styleRowRange(ws1, 0, 0, 1, XL.banner);
+      styleRowRange(ws1, 1, 0, 1, XL.subBanner);
+      styleRowRange(ws1, 3, 0, 1, XL.th);
+      setStyle(ws1, 4, 0, XL.badgeNormal); setStyle(ws1, 4, 1, XL.tdCenter);
+      setStyle(ws1, 5, 0, XL.badgeHipo);   setStyle(ws1, 5, 1, XL.tdCenter);
+      setStyle(ws1, 6, 0, XL.badgePesce);  setStyle(ws1, 6, 1, XL.tdCenter);
+      setStyle(ws1, 7, 0, XL.totalRowLeft); setStyle(ws1, 7, 1, XL.totalRow);
+      setStyle(ws1, 8, 0, XL.mutedRow);    setStyle(ws1, 8, 1, XL.mutedRowCenter);
       XLSX.utils.book_append_sheet(wb, ws1, "1_Cuadre_Mensual");
 
-      // PESTAÑA 2: DETALLE CALENDARIO DÍA POR DÍA DEL MES
-      const sheet2Data = [
-        [`DETALLE DIARIO CALENDARIO — ${monthLabel.toUpperCase()}`],
-        [],
-        ["Fecha", "Día", "Semana", "Normal", "Hipocalórico", "Pescetariano", "TOTAL COBRAR DÍA", "No almuerza"],
+      // PESTAÑA 2: DETALLE CALENDARIO POR DÍA
+      const m2 = [
+        [`DETALLE DIARIO CALENDARIO — ${monthLabel.toUpperCase()}`, "", "", "", "", "", "", ""],
+        ["Fecha", "Día", "Semana", "Normal", "Hipocalórico", "Pescetariano", "TOTAL COBRAR", "No almuerza"],
         ...dailyCalendarRows,
         ["TOTAL MES", "", "", monthlyTotals.Normal, monthlyTotals["Hipocalórico"], monthlyTotals.Pescetariano, monthlyTotals.totalCobrar, monthlyTotals["No almuerzo"]]
       ];
-      const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
-      ws2["!cols"] = [{ wch: 13 }, { wch: 20 }, { wch: 34 }, { wch: 11 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 14 }];
+      const ws2 = XLSX.utils.aoa_to_sheet(m2);
+      ws2["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
+      ws2["!cols"] = [{ wch: 13 }, { wch: 20 }, { wch: 34 }, { wch: 11 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 14 }];
+      ws2["!rows"] = [{ hpt: 28 }, { hpt: 24 }];
+      styleRowRange(ws2, 0, 0, 7, XL.banner);
+      styleRowRange(ws2, 1, 0, 7, XL.th);
+      dailyCalendarRows.forEach((_, idx) => {
+        const r = 2 + idx;
+        const z = idx % 2 === 1;
+        setStyle(ws2, r, 0, z ? XL.tdCenterZebra : XL.tdCenter);
+        setStyle(ws2, r, 1, z ? XL.tdZebra : XL.td);
+        setStyle(ws2, r, 2, z ? XL.tdZebra : XL.td);
+        setStyle(ws2, r, 3, XL.badgeNormal);
+        setStyle(ws2, r, 4, XL.badgeHipo);
+        setStyle(ws2, r, 5, XL.badgePesce);
+        setStyle(ws2, r, 6, XL.totalRow);
+        setStyle(ws2, r, 7, XL.mutedRowCenter);
+      });
+      const m2Tot = 2 + dailyCalendarRows.length;
+      setStyle(ws2, m2Tot, 0, XL.totalRowLeft);
+      styleRowRange(ws2, m2Tot, 1, 7, XL.totalRow);
       XLSX.utils.book_append_sheet(wb, ws2, "2_Detalle_Por_Dia");
 
       // PESTAÑA 3: CONSUMO MENSUAL POR TRABAJADOR
-      const personRows = Object.values(personMap).sort((a, b) => a.trabajador.localeCompare(b.trabajador));
-      const sheet3Data = [
-        [`CONSUMO MENSUAL POR TRABAJADOR — ${monthLabel.toUpperCase()}`],
-        [],
-        ["Trabajador", "Tipo", "Normal", "Hipocalórico", "Pescetariano", "TOTAL CONSUMIDOS MES", "No almuerza"],
+      const personRows = Object.values(personMap).sort((a, b) => a.trabajador.localeCompare(b.trabajador, "es"));
+      const m3 = [
+        [`CONSUMO MENSUAL POR TRABAJADOR — ${monthLabel.toUpperCase()}`, "", "", "", "", "", ""],
+        ["Trabajador", "Tipo", "Normal", "Hipocalórico", "Pescetariano", "TOTAL MES", "No almuerza"],
         ...personRows.map(p => [
           p.trabajador,
           p.tipo,
@@ -1391,8 +1710,26 @@
         ]),
         ["TOTAL GENERAL", "", monthlyTotals.Normal, monthlyTotals["Hipocalórico"], monthlyTotals.Pescetariano, monthlyTotals.totalCobrar, monthlyTotals["No almuerzo"]]
       ];
-      const ws3 = XLSX.utils.aoa_to_sheet(sheet3Data);
-      ws3["!cols"] = [{ wch: 30 }, { wch: 10 }, { wch: 11 }, { wch: 14 }, { wch: 14 }, { wch: 22 }, { wch: 14 }];
+      const ws3 = XLSX.utils.aoa_to_sheet(m3);
+      ws3["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }];
+      ws3["!cols"] = [{ wch: 34 }, { wch: 10 }, { wch: 11 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
+      ws3["!rows"] = [{ hpt: 28 }, { hpt: 24 }];
+      styleRowRange(ws3, 0, 0, 6, XL.banner);
+      styleRowRange(ws3, 1, 0, 6, XL.th);
+      personRows.forEach((_, idx) => {
+        const r = 2 + idx;
+        const z = idx % 2 === 1;
+        setStyle(ws3, r, 0, z ? XL.tdZebra : XL.td);
+        setStyle(ws3, r, 1, z ? XL.tdCenterZebra : XL.tdCenter);
+        setStyle(ws3, r, 2, XL.badgeNormal);
+        setStyle(ws3, r, 3, XL.badgeHipo);
+        setStyle(ws3, r, 4, XL.badgePesce);
+        setStyle(ws3, r, 5, XL.totalRow);
+        setStyle(ws3, r, 6, XL.mutedRowCenter);
+      });
+      const m3Tot = 2 + personRows.length;
+      setStyle(ws3, m3Tot, 0, XL.totalRowLeft);
+      styleRowRange(ws3, m3Tot, 1, 6, XL.totalRow);
       XLSX.utils.book_append_sheet(wb, ws3, "3_Consumo_Por_Persona");
 
       const fname = `Reporte_Mensual_TCI_${MONTHS_CAP[targetMonthIdx]}_${targetYear}.xlsx`;
